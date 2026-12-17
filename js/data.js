@@ -65,7 +65,7 @@ const PERIOD_IDS = ["P1", "P2", "P3", "P4", "P5"];
 
 // Paramètres par défaut (onglet « Calendrier »)
 const DEFAULT_SETTINGS = {
-  quota: 59,
+  quota: 72,
   periods: {
     P1: { start: "2027-02-15", end: "2027-04-02" },
     P2: { start: "2027-04-19", end: "2027-06-04" },
