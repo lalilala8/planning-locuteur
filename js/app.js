@@ -334,6 +334,7 @@
     });
   }
 
+  let premiereDonnee = false;
   function startRemote() {
     setSync("connecting");
     let seeded = false;
@@ -348,6 +349,7 @@
           return;
         }
         state = data || {};
+        if (!premiereDonnee) { premiereDonnee = true; jourAligne = null; alignToday(); }
       } else applyAt(path, data);
       normalize();
       if (!pendingWrites) setSync("ok");
@@ -1251,10 +1253,57 @@
     }
     return null;
   }
-  function defaultWeek(pid) {
-    const w = weekOfDate(todayIso());
-    return w && w.pid === pid ? w.n : 1;
+  /** Semaine à afficher pour une date : le week-end, la semaine suivante ; pendant les vacances, la
+   *  semaine 1 de la période qui suit ; après la dernière période, sa dernière semaine. */
+  function targetWeek(iso) {
+    let t = parseDate(iso);
+    if (t === null) return { pid: PERIOD_IDS[0], n: 1 };
+    const dow = new Date(t).getUTCDay();
+    if (dow === 6) t += 2 * DAY_MS;
+    if (dow === 0) t += DAY_MS;
+    const w = weekOfDate(isoOf(t));
+    if (w) return w;
+    const s = settings();
+    for (const pid of PERIOD_IDS) if (parseDate(s.periods[pid].start) > t) return { pid, n: 1 };
+    const last = PERIOD_IDS[PERIOD_IDS.length - 1];
+    return { pid: last, n: Math.max(1, weeksOf(last).length) };
   }
+  function defaultWeek(pid) {
+    const w = targetWeek(todayIso());
+    return w.pid === pid ? w.n : 1;
+  }
+
+  // --- Se caler sur aujourd'hui (à l'ouverture, et au retour sur le site un autre jour) ---
+  let jourAligne = null; // jour sur lequel la vue est calée
+  let periodeDuLien = null; // période demandée dans le lien (#planning/P3), respectée à l'ouverture
+  function alignToday() {
+    const today = todayIso();
+    if (jourAligne === today) return false;
+    const ouverture = jourAligne === null;
+    jourAligne = today;
+    const t = targetWeek(today);
+    if (ouverture && periodeDuLien) {
+      currentPeriod = periodeDuLien;
+      currentWeek = defaultWeek(currentPeriod);
+    } else {
+      currentPeriod = t.pid;
+      currentWeek = t.n;
+      if (!ouverture && currentView === "planning") history.replaceState(null, "", "#planning/" + currentPeriod);
+    }
+    mjDate = null;
+    mjSel = null;
+    sePeriod = null;
+    seOpen = null;
+    return true;
+  }
+  function verifierJour() {
+    if (todayIso() === jourAligne || !picker.hidden || !$("#seance-panel").hidden || isTyping(document.body)) return;
+    if (alignToday()) renderAll();
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) verifierJour(); });
+  window.addEventListener("focus", verifierJour);
+  window.addEventListener("pageshow", verifierJour);
+  setInterval(verifierJour, 60 * 1000);
   /** Motif d'un jour sans classe (ou null) */
   function dayOff(iso) {
     for (const h of Object.values(settings().holidays)) if (h && h.exclude && h.date === iso) return h.label || "Pas de classe";
@@ -1396,12 +1445,16 @@
     if (!weeks.length) return;
     currentWeek = Math.min(Math.max(1, currentWeek), weeks.length);
     const w = weeks[currentWeek - 1];
-    const today = weekOfDate(todayIso());
+    const today = targetWeek(todayIso());
+    const auj = weekOfDate(todayIso());
+    const enCours = auj && today.pid === auj.pid && today.n === auj.n;
     app(box, 
       el("button", { class: "ws-arr", type: "button", "aria-label": "Semaine précédente", disabled: currentWeek <= 1, onclick: () => { currentWeek--; renderPlanning(); } }, "‹"),
       el("div", { class: "ws-lbl" }, el("b", {}, `Semaine ${currentWeek}`), el("span", {}, ` du ${fmtJour(w.mon)} au ${fmtJour(w.fri, true)}`)),
       el("button", { class: "ws-arr", type: "button", "aria-label": "Semaine suivante", disabled: currentWeek >= weeks.length, onclick: () => { currentWeek++; renderPlanning(); } }, "›"),
-      today ? el("button", { class: "btn small", type: "button", onclick: () => { currentPeriod = today.pid; currentWeek = today.n; showView("planning"); } }, "Cette semaine") : null,
+      today.pid !== currentPeriod || today.n !== currentWeek
+        ? el("button", { class: "btn small", type: "button", onclick: () => { currentPeriod = today.pid; currentWeek = today.n; history.replaceState(null, "", "#planning/" + currentPeriod); showView("planning"); } }, enCours ? "Cette semaine" : "Semaine à venir")
+        : null,
       el("span", { class: "ws-info" }, `Période ${currentPeriod.slice(1)} · semaines 1 à ${weeks.length}`, excWeeksInfo())
     );
   }
@@ -1699,10 +1752,10 @@
   let seScrollTo = null;
 
   function renderSeances() {
-    if (!sePeriod) sePeriod = (weekOfDate(todayIso()) || { pid: currentPeriod }).pid;
+    if (!sePeriod) sePeriod = targetWeek(todayIso()).pid;
     const weeks = weeksOf(sePeriod);
     if (!seOpen) {
-      const w = weekOfDate(todayIso());
+      const w = targetWeek(todayIso());
       const firstEmpty = weeks.find((x) => !seanceFilled(seanceOf(seClasse, sePeriod, x.n)));
       seOpen = new Set([w && w.pid === sePeriod ? w.n : firstEmpty ? firstEmpty.n : 1]);
     }
@@ -1866,9 +1919,8 @@
   function init() {
     const [view, period] = location.hash.replace("#", "").split("/");
     if (["planning", "journee", "seances", "decompte", "calendrier"].includes(view)) currentView = view;
-    if (PERIOD_IDS.includes(period)) currentPeriod = period;
-    else if (weekOfDate(todayIso())) currentPeriod = weekOfDate(todayIso()).pid;
-    currentWeek = defaultWeek(currentPeriod);
+    if (PERIOD_IDS.includes(period)) periodeDuLien = period;
+    alignToday();
     showView(currentView);
     updateWho();
     if (REMOTE) startRemote();
