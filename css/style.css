@@ -144,6 +144,9 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 #periods th:nth-child(9) { width: 8%; white-space: normal; }
 #periods th:nth-child(10) { width: 7%; }
 #periods input[type="date"] { min-width: 0; text-align: center; }
+/* Tableau des jours sans classe : tout centré */
+#holidays th, #holidays td { text-align: center; }
+#holidays input[type="date"], #holidays input[type="text"] { text-align: center; }
 
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: -2px; border: 1.5px solid rgba(29, 39, 68, .25); }
 
