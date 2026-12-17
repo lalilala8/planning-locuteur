@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Planning du locuteur d'anglais 2027</title>
   <link rel="icon" href="img/teva-tete.webp" type="image/webp">
-  <link rel="stylesheet" href="css/coco.css">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/coco.css?v=202612170444">
+  <link rel="stylesheet" href="css/style.css?v=202612170444">
 </head>
 <body class="coco-page">
   <header class="barre">
     <nav class="coco-onglets" role="tablist" aria-label="Menu">
       <button class="tab coco-onglet" data-view="planning" role="tab" type="button"><img class="onglet-av rond" src="img/teva-tete.webp" alt=""><span>Planning</span></button>
-      <button class="tab coco-onglet coco-onglet--maths" data-view="decompte" role="tab" type="button"><span>Décompte<span class="long"> annuel</span></span></button>
-      <button class="tab coco-onglet coco-onglet--qlm" data-view="calendrier" role="tab" type="button"><span>Calendrier</span></button>
+      <button class="tab coco-onglet" data-view="decompte" role="tab" type="button"><span>Décompte<span class="long"> annuel</span></span></button>
+      <button class="tab coco-onglet" data-view="calendrier" role="tab" type="button"><span>Calendrier</span></button>
     </nav>
     <div class="barre-droite">
       <span id="sync" class="sync" title="État de la synchronisation">…</span>
@@ -59,7 +59,7 @@
 
     <!-- DÉCOMPTE -->
     <section id="view-decompte" class="view" hidden>
-      <h2 class="section-title titre-maths">Décompte annuel des heures d'anglais par classe</h2>
+      <h2 class="section-title">Décompte annuel des heures d'anglais par classe</h2>
       <p class="hint">Se met à jour tout seul à partir des plannings P1 à P5 (jours fériés déduits, voir l'onglet Calendrier).</p>
       <div class="kpis" id="kpis"></div>
       <div class="card">
@@ -69,7 +69,7 @@
 
     <!-- CALENDRIER -->
     <section id="view-calendrier" class="view" hidden>
-      <h2 class="section-title titre-qlm">Calendrier 2027 et paramètres</h2>
+      <h2 class="section-title">Calendrier 2027 et paramètres</h2>
       <div class="card">
         <label class="field">
           <span>Quota annuel par classe (heures)</span>
@@ -113,8 +113,8 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="js/config.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/config.js?v=202612170444"></script>
+  <script src="js/data.js?v=202612170444"></script>
+  <script src="js/app.js?v=202612170444"></script>
 </body>
 </html>
