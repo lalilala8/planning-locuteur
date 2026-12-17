@@ -106,12 +106,6 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .grid td.slot.unavailable { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.2) 0 6px, transparent 6px 12px); }
 .grid td.closed { background: var(--carte); border-top-color: transparent; }
 .grid tr.pause-row td { background: var(--pause); height: 28px; }
-/* Récrés décalées : créneaux réservés à un cycle */
-.grid .recre-tag { display: block; font-size: 11.5px; line-height: 1.1; color: var(--trait); }
-.grid tr.reserve .col-time { line-height: 1.15; padding-top: 2px; padding-bottom: 2px; }
-.grid tr.reserve.c2 td.slot:not(.filled) { background: #eaf6f3; }
-.grid tr.reserve.c3 td.slot:not(.filled) { background: #fff6e6; }
-.grid .reserve-ph { font-weight: 500; font-size: 12.5px; color: var(--trait); }
 .grid td.pause { color: var(--encre-douce); font: 600 14px/1 var(--font-texte); letter-spacing: .02em; }
 
 /* ---------- Tableaux ---------- */
@@ -181,7 +175,6 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .picker-multi { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; margin: -4px 0 10px; cursor: pointer; }
 .picker-multi input { width: 20px; height: 20px; accent-color: var(--lagon); }
 .picker-hint { margin: -4px 0 10px; font-size: 13.5px; color: var(--encre-douce); }
-.picker-note { margin: -2px 0 10px; padding: 6px 10px; font-size: 13.5px; line-height: 1.35; color: var(--lagon-texte); background: var(--lagon-clair); border-radius: var(--arrondi-petit); }
 .pick.picked { outline: 3px solid var(--encre); outline-offset: 1px; position: relative; }
 .pick.picked::after { content: "✓"; position: absolute; top: -9px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: var(--encre); color: #fff; font: 700 12px/20px var(--font-texte); text-align: center; }
 
@@ -234,6 +227,5 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   .planning-layout { grid-template-columns: 1fr 260px; gap: 10px; }
   .grid, .card { box-shadow: none; }
   .grid td { height: 20px; font-size: 11px; }
-  .grid .recre-tag, .grid .reserve-ph { font-size: 8px; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

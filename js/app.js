@@ -56,10 +56,6 @@
   }
   const FILLABLE = fillableCells();
   const FILLABLE_KEYS = new Set(FILLABLE.map((f) => f.key));
-  const ROW_OF_KEY = new Map(FILLABLE.map((f) => [f.key, f.row]));
-  // Récrés décalées : un créneau « only » n'accepte que les classes d'un cycle
-  const CYCLE = Object.fromEntries(CLASSES.map((c) => [c.id, c.cycle]));
-  const allowedIn = (row, id) => id === UNAVAILABLE.id || !row || !row.only || CYCLE[id] === row.only;
 
   function parseDate(s) {
     if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
@@ -445,10 +441,8 @@
     );
     const tbody = el("tbody");
     GRID.forEach((row, r) => {
-      const tr = el("tr", { class: row.pause ? "pause-row" : row.only ? "reserve c" + row.only : "" });
-      tr.append(
-        el("td", { class: "col-time" }, row.start + " – " + row.end, row.recre ? el("span", { class: "recre-tag" }, `récré cycle ${row.recre}`) : null)
-      );
+      const tr = el("tr", { class: row.pause ? "pause-row" : "" });
+      tr.append(el("td", { class: "col-time" }, row.start + " – " + row.end));
       if (row.pause) {
         tr.append(el("td", { class: "col-min" }), el("td", { class: "pause", colspan: 5 }, row.pause));
       } else {
@@ -471,7 +465,6 @@
             style = { background: `linear-gradient(90deg, ${stops})`, color: "var(--encre)" };
           }
           let title = `${d.label} ${row.start} – ${row.end}`;
-          if (row.only) title += ` (récré du cycle ${row.recre} : réservé au cycle ${row.only})`;
           if (v) {
             title += ` : ${multi ? ids.join(" + ") : v}`;
             if (multi) title += `\nTemps partagé : ${String(Math.round((row.min / ids.length) * 10) / 10).replace(".", ",")} min par classe`;
@@ -491,7 +484,7 @@
               tabindex: 0,
               style,
             },
-            multi ? ids.join(" + ") : v || (row.only ? el("span", { class: "reserve-ph" }, `cycle ${row.only}`) : "")
+            multi ? ids.join(" + ") : v || ""
           );
           tr.append(td);
         });
@@ -630,14 +623,6 @@
       head = `${cells.length} créneaux · ${fmtDur(minutes)} / semaine · ${days.join(", ")}`;
     }
     $("#picker-head").textContent = head;
-    pickerRows = cells.map((f) => f.row);
-    const onlys = [...new Set(pickerRows.map((r) => r.only).filter(Boolean))];
-    const note = $("#picker-note");
-    note.hidden = !onlys.length;
-    note.textContent =
-      onlys.length === 1
-        ? `Récré du cycle ${onlys[0] === 3 ? 2 : 3} : seules les classes du cycle ${onlys[0]} sont proposées.`
-        : "Cette sélection couvre les récrés des deux cycles : sélectionnez-les séparément pour y placer une classe.";
     const current = keys.length === 1 ? (cellValue(currentPeriod, keys[0]) || {}).v : null;
     const currentIds = classesOf(current);
     multiMode = currentIds.length > 1;
@@ -669,7 +654,6 @@
   let picked = new Set();
   let pickerYear = null;
   let pickerCurrent = null;
-  let pickerRows = [];
 
   function renderPickerGrid() {
     const g = $("#picker-grid");
@@ -678,7 +662,6 @@
     $("#picker-ok").hidden = !multiMode;
     $("#picker-hint").hidden = !multiMode;
     for (const c of ALL_OPTIONS) {
-      if (!pickerRows.every((r) => allowedIn(r, c.id))) continue;
       const pc = pickerYear.perClass[c.id];
       const on = multiMode ? picked.has(c.id) : pickerCurrent === c.id;
       g.append(
@@ -732,14 +715,7 @@
     const updates = {};
     for (const key of selection) {
       if (!FILLABLE_KEYS.has(key)) continue;
-      let v = value;
-      if (v) {
-        // Sécurité : on ne place jamais une classe pendant la récré de son cycle
-        const ids = classesOf(v).filter((id) => allowedIn(ROW_OF_KEY.get(key), id));
-        if (!ids.length) continue;
-        v = joinClasses(ids);
-      }
-      updates[`planning/${currentPeriod}/${key}`] = v ? { v, by: myName() || "Anonyme", at: Date.now() } : null;
+      updates[`planning/${currentPeriod}/${key}`] = value ? { v: value, by: myName() || "Anonyme", at: Date.now() } : null;
     }
     closePicker();
     write(updates);
@@ -764,7 +740,7 @@
     const copy = {};
     for (const [k, v] of Object.entries(src)) {
       const val = typeof v === "string" ? { v } : v;
-      if (val && val.v && FILLABLE_KEYS.has(k) && classesOf(val.v).every((id) => allowedIn(ROW_OF_KEY.get(k), id))) copy[k] = { v: val.v, by: (myName() || "Anonyme") + " (copie " + prev + ")", at: Date.now() };
+      if (val && val.v && FILLABLE_KEYS.has(k)) copy[k] = { v: val.v, by: (myName() || "Anonyme") + " (copie " + prev + ")", at: Date.now() };
     }
     write({ ["planning/" + currentPeriod]: Object.keys(copy).length ? copy : null });
     toast(`Période ${idx} copiée dans la période ${idx + 1}.`);
