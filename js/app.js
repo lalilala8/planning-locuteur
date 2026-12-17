@@ -89,7 +89,6 @@
     const periods = {};
     for (const p of PERIOD_IDS) periods[p] = Object.assign({}, DEFAULT_SETTINGS.periods[p], (s.periods || {})[p]);
     return {
-      quota: typeof s.quota === "number" ? s.quota : DEFAULT_SETTINGS.quota,
       periods,
       holidays: s.holidays || {},
     };
@@ -167,7 +166,10 @@
 
   function yearTotals() {
     const yc = yearCalendar();
-    const quotaMin = settings().quota * 60;
+    // Quota automatique : capacité du locuteur ÷ nombre de classes, arrondi à l'heure inférieure
+    let capacity = 0;
+    for (const f of FILLABLE) capacity += f.row.min * yc.counts[f.c];
+    const quotaMin = Math.floor(capacity / CLASSES.length / 60) * 60;
     const perClass = {};
     for (const c of CLASSES) perClass[c.id] = { byPeriod: {}, total: 0 };
     const byPeriodTotals = {};
@@ -187,8 +189,6 @@
       pc.status = a > b ? "over" : a === b ? "full" : "todo";
       pc.avgWeek = yc.days ? pc.total / (yc.days / 5) : 0; // même base que « Conseillé par semaine »
     }
-    let capacity = 0;
-    for (const f of FILLABLE) capacity += f.row.min * yc.counts[f.c];
     return { yc, quotaMin, perClass, byPeriodTotals, capacity };
   }
 
@@ -832,7 +832,11 @@
     settingsDirty = false;
     const s = settings();
     const yc = yearCalendar();
-    $("#quota").value = s.quota;
+    const yt = yearTotals();
+    $("#quota").textContent = fmtDur(yt.quotaMin);
+    $("#quota-calc").textContent =
+      `Calculé automatiquement : ${fmtDur(yt.capacity)} de capacité du locuteur ÷ ${CLASSES.length} classes = ${fmtDur(yt.capacity / CLASSES.length)}, ` +
+      "arrondi à l'heure inférieure. Il se met à jour tout seul dès que les périodes ou les jours sans classe changent.";
 
     const pt = $("#periods");
     pt.innerHTML = "";
@@ -902,10 +906,6 @@
       if (settingsDirty) renderSettings();
     }, 0);
   });
-  $("#quota").addEventListener("change", (e) => {
-    const v = parseFloat(String(e.target.value).replace(",", "."));
-    if (!isNaN(v) && v >= 0) write({ "settings/quota": v });
-  });
   $("#btn-add-holiday").addEventListener("click", () => {
     const id = "h" + Date.now().toString(36);
     write({ [`settings/holidays/${id}`]: { date: "", label: "", exclude: true } });
@@ -969,7 +969,7 @@
       X.utils.book_append_sheet(wb, ws, p);
     }
 
-    const calRows = [["Calendrier et paramètres"], [], ["Quota annuel par classe (heures)", s.quota], [], ["Période", "Début", "Fin", ...DAYS.map((d) => d.plural), "Jours de classe", "Semaines"]];
+    const calRows = [["Calendrier et paramètres"], [], ["Quota annuel par classe (automatique)", fmtDur(yearTotals().quotaMin)], [], ["Période", "Début", "Fin", ...DAYS.map((d) => d.plural), "Jours de classe", "Semaines"]];
     for (const p of PERIOD_IDS) {
       const c = yt.yc.per[p];
       calRows.push([p, fmtDate(s.periods[p].start), fmtDate(s.periods[p].end), ...c.counts, c.days, c.weeks]);

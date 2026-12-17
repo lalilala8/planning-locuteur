@@ -147,7 +147,8 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .col-prog { min-width: 190px; }
 .prog { display: flex; align-items: center; gap: 10px; }
 .prog .num { min-width: 64px; text-align: right; }
-#decompte th:not(:first-child), #decompte td:not(:first-child) { text-align: center; }
+#decompte th:not(:first-child), #decompte td:not(:first-child),
+#recap th:not(:first-child), #recap td:not(:first-child) { text-align: center; }
 .bar { flex: 1; height: 14px; background: var(--carte); border: 2.5px solid var(--trait); border-radius: 999px; overflow: hidden; min-width: 60px; }
 .bar .fill { height: 100%; background: var(--soutien); }
 .bar .fill.full { background: var(--reussite); }
@@ -159,6 +160,8 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 
 /* ---------- Paramètres ---------- */
 .field { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-weight: 600; }
+.quota-val { font: 700 26px/1.1 var(--font-texte); color: var(--lagon-texte); }
+.quota-calc { margin: 8px 0 0; font-size: 14.5px; color: var(--encre-douce); }
 .field input { width: 120px; border: var(--bord) solid var(--lagon); border-radius: var(--arrondi-petit); padding: 6px 12px; font: 700 20px/1.1 var(--font-texte); color: var(--encre); }
 
 /* ---------- Sélecteur de classe ---------- */
