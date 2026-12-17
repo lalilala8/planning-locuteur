@@ -144,6 +144,9 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .kpi { box-shadow: 0 4px 0 var(--lagon-fonce); }
 .kpi-value { font: 700 26px/1.1 var(--font-texte); color: var(--lagon-texte); font-variant-numeric: tabular-nums; }
 .kpi-label { color: var(--encre-douce); font-size: 14px; margin-top: 4px; }
+.kpi .jauge { height: 16px; margin-top: 10px; border: 2.5px solid var(--lagon); border-radius: 999px; background: var(--carte); overflow: hidden; }
+.kpi .jauge i { display: block; height: 100%; background: var(--lagon); border-radius: 999px; }
+.kpi .jauge-legende { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 14px; color: var(--encre-douce); }
 .col-prog { min-width: 190px; }
 .prog { display: flex; align-items: center; gap: 10px; }
 .prog .num { min-width: 64px; text-align: right; }

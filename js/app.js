@@ -763,16 +763,20 @@
     const yt = yearTotals();
     const s = settings();
     const totalProg = CLASSES.reduce((a, c) => a + yt.perClass[c.id].total, 0);
+    const besoin = CLASSES.length * yt.quotaMin;
+    const pct = besoin ? Math.round((totalProg / besoin) * 100) : 0;
     const kpis = [
       ["Quota annuel par classe", fmtDur(yt.quotaMin)],
-      [`Total programmé (${CLASSES.length} classes)`, fmtDur(totalProg)],
-      [`Besoin total (${CLASSES.length} × quota)`, fmtDur(CLASSES.length * yt.quotaMin)],
+      ["Avancement de l'année", pct + " %", [
+        el("div", { class: "jauge", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct }, el("i", { style: { width: Math.min(100, pct) + "%" } })),
+        el("div", { class: "jauge-legende" }, el("span", {}, fmtDur(totalProg) + " programmées"), el("span", {}, "sur " + fmtDur(besoin))),
+      ]],
       ["Capacité du locuteur sur l'année (tous créneaux)", fmtDur(yt.capacity)],
       ["Conseillé par semaine et par classe (jours sans classe déduits)", fmtDur(yt.yc.days ? yt.quotaMin / (yt.yc.days / 5) : 0)],
     ];
     const k = $("#kpis");
     k.innerHTML = "";
-    for (const [label, value] of kpis) k.append(el("div", { class: "kpi card" }, el("div", { class: "kpi-value" }, value), el("div", { class: "kpi-label" }, label)));
+    for (const [label, value, extra] of kpis) k.append(el("div", { class: "kpi card" }, el("div", { class: "kpi-value" }, value), el("div", { class: "kpi-label" }, label), extra || []));
 
     const table = $("#decompte");
     table.innerHTML = "";
