@@ -40,8 +40,7 @@ button, input { font: inherit; color: inherit; }
 .hero { max-width: var(--page-max); margin: 12px auto 0; padding: 0 20px; display: flex; align-items: center; gap: var(--espace-6); }
 .hero .teva { width: 120px; height: auto; flex: none; border: var(--bord) solid var(--lagon); border-radius: var(--arrondi); box-shadow: 0 4px 0 var(--lagon-fonce); background: #f8dbb9; }
 .hero h1 { font: 400 clamp(30px, 4vw, 44px)/1.05 var(--font-titre); color: var(--encre); text-shadow: var(--ombre-titre); text-wrap: balance; }
-.hero h1 .t2 { color: var(--anglais); }
-.hero h1 .annee { color: var(--lagon-texte); }
+.hero h1 .annee { display: inline-block; font-size: .62em; vertical-align: .32em; background: var(--lagon); color: var(--sur-couleur); padding: 4px 14px 2px; border-radius: var(--arrondi-pilule); text-shadow: none; margin-left: 4px; box-shadow: 0 3px 0 var(--lagon-fonce); }
 
 .banner { max-width: var(--page-max); width: calc(100% - 40px); margin: 14px auto 0; padding: 12px 18px; background: var(--soutien-clair); color: var(--encre); border: var(--bord) solid var(--soutien); border-radius: var(--arrondi); font-size: 16px; }
 
