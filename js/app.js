@@ -1277,7 +1277,9 @@
     let r0 = r, r1 = r;
     while (same(r0 - 1)) r0--;
     while (same(r1 + 1)) r1++;
-    return { start: GRID[r0].start, end: GRID[r1].end };
+    const keys = [];
+    for (let i = r0; i <= r1; i++) keys.push(slotKey(DAYS[c].key, GRID[i]));
+    return { start: GRID[r0].start, end: GRID[r1].end, keys };
   }
 
   let spCell = null;
@@ -1313,7 +1315,7 @@
       el("div", { class: "sp-pied" },
         progButtons(ids, currentPeriod),
         el("button", { class: "btn small", type: "button", onclick: () => goSeances(ids[0], currentPeriod, currentWeek) }, "Modifier la séance"),
-        el("button", { class: "btn small ghost", type: "button", onclick: () => { const cell = spCell; closeSeancePanel(); openPicker(cell); } }, "Changer la classe"))
+        el("button", { class: "btn small ghost", type: "button", onclick: () => { const cell = spCell; closeSeancePanel(); selection = new Set(b.keys); paintSelection(); openPicker(cell); } }, "Changer la classe"))
     );
     $("#seance-panel").hidden = false;
     $("#sp-fond").hidden = false;
