@@ -9,7 +9,7 @@
  */
 window.PLANNING_CONFIG = {
   // Exemple : "https://planning-locuteur-default-rtdb.europe-west1.firebasedatabase.app"
-  firebaseUrl: "",
+  firebaseUrl: "https://planning-locuteur-default-rtdb.europe-west1.firebasedatabase.app",
 
   // Nom de l'espace dans la base (changez-le pour repartir d'un planning vierge, ex. l'an prochain)
   espace: "planning-locuteur-2027",
