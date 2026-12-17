@@ -42,6 +42,7 @@
   // ---------------------------------------------------------------------------
   // Utilitaires de calcul
   // ---------------------------------------------------------------------------
+  const nbJours = (n) => n + (n > 1 ? " jours" : " jour");
   const slotKey = (dayKey, row) => dayKey + "-" + row.start.replace(":", "");
 
   function fillableCells() {
@@ -435,7 +436,7 @@
           {},
           el("th", { class: "col-time" }, "Horaire"),
           el("th", { class: "col-min" }, "Min"),
-          DAYS.map((d, i) => el("th", {}, d.label, el("span", { class: "days-count" }, ` (${cal.counts[i]} j)`)))
+          DAYS.map((d, i) => el("th", {}, d.label, el("span", { class: "days-count" }, `(${nbJours(cal.counts[i])})`)))
         )
       )
     );
@@ -947,7 +948,7 @@
     for (const p of PERIOD_IDS) {
       const cal = yt.yc.per[p];
       const per = s.periods[p];
-      const rows = [[`Période ${p.slice(1)} — du ${fmtDate(per.start)} au ${fmtDate(per.end)} (${cal.weeks} semaines)`], [], ["Horaire", "Min", ...DAYS.map((d, i) => `${d.label} (${cal.counts[i]} j)`)]];
+      const rows = [[`Période ${p.slice(1)} — du ${fmtDate(per.start)} au ${fmtDate(per.end)} (${cal.weeks} semaines)`], [], ["Horaire", "Min", ...DAYS.map((d, i) => `${d.label} (${nbJours(cal.counts[i])})`)]];
       for (const row of GRID) {
         if (row.pause) {
           rows.push([row.start + " – " + row.end, "", row.pause]);
