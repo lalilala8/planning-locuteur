@@ -5,20 +5,20 @@
  * (ou les paramètres directement sur le site, onglet « Calendrier »).
  */
 
-// Classes et couleurs (onglet « Options des listes déroulantes »)
+// Classes et couleurs : cycle 2 en dégradé froid (vert d'eau → violet), cycle 3 en dégradé chaud (jaune → corail)
 const CLASSES = [
-  { id: "CPA", color: "#BFEBDB" },
-  { id: "CPB", color: "#3BBD8C" },
-  { id: "CE1A", color: "#CAEAC7" },
-  { id: "CE1B", color: "#55BF50" },
-  { id: "CE2A", color: "#CDE2FB" },
-  { id: "CE2B", color: "#6DA7EC" },
-  { id: "CM1A", color: "#DFDBFD" },
-  { id: "CM1B", color: "#BFB9F5" },
-  { id: "CM1C", color: "#A096EB" },
-  { id: "CM1/CM2", color: "#F3A8C3" },
-  { id: "CM2A", color: "#F7D8CB" },
-  { id: "CM2B", color: "#EC835A" },
+  { id: "CPA", color: "#CDEFE3" },
+  { id: "CPB", color: "#A4E3D2" },
+  { id: "CE1A", color: "#74D0C1" },
+  { id: "CE1B", color: "#8EC5EE" },
+  { id: "CE2A", color: "#9DB0F2" },
+  { id: "CE2B", color: "#B497EA" },
+  { id: "CM1A", color: "#FFF0B3" },
+  { id: "CM1B", color: "#FFDE7A" },
+  { id: "CM1C", color: "#FFC56B" },
+  { id: "CM1/CM2", color: "#FFA65C" },
+  { id: "CM2A", color: "#FF8A65" },
+  { id: "CM2B", color: "#F2675C" },
 ];
 const UNAVAILABLE = { id: "Indisponible", color: "#A4A4A4" };
 
