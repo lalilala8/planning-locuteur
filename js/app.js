@@ -343,13 +343,54 @@
   }
 
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, opts = {}) {
     const t = $("#toast");
-    t.textContent = msg;
+    t.innerHTML = "";
+    t.append(el("span", {}, msg));
+    if (opts.action)
+      t.append(
+        el("button", {
+          type: "button",
+          class: "toast-action",
+          onclick: () => {
+            clearTimeout(toastTimer);
+            t.hidden = true;
+            opts.onAction();
+          },
+        }, opts.action)
+      );
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (t.hidden = true), 4000);
+    toastTimer = setTimeout(() => (t.hidden = true), opts.duration || 4000);
   }
+
+  // Fenêtre de confirmation renforcée : il faut taper un mot pour valider
+  function confirmDanger({ title, text, word, ok }) {
+    return new Promise((resolve) => {
+      const d = $("#danger-dialog");
+      const input = $("#danger-input");
+      const btn = $("#danger-ok");
+      $("#danger-title").textContent = title;
+      $("#danger-text").textContent = text;
+      $("#danger-word").textContent = word;
+      btn.textContent = ok;
+      btn.disabled = true;
+      input.value = "";
+      const matches = () => input.value.trim().toUpperCase() === word;
+      input.oninput = () => (btn.disabled = !matches());
+      input.onkeydown = (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        if (matches()) d.close("ok");
+      };
+      d.onclose = () => resolve(d.returnValue === "ok" && matches());
+      d.returnValue = "";
+      d.showModal();
+      input.focus();
+    });
+  }
+  const UNDO_MS = 30000;
+  const filledCount = (cells) => Object.values(cells || {}).filter((v) => v && (typeof v === "string" || v.v)).length;
 
   const myName = () => localStorage.getItem(LS_NAME) || "";
   function updateWho() {
@@ -732,23 +773,60 @@
   window.addEventListener("resize", () => closePicker());
 
   // Barre d'outils
-  $("#btn-copy").addEventListener("click", () => {
+  $("#btn-copy").addEventListener("click", async () => {
     const idx = PERIOD_IDS.indexOf(currentPeriod);
     if (idx < 1) return;
     const prev = PERIOD_IDS[idx - 1];
-    if (!confirm(`Remplacer tout le planning de la période ${idx + 1} par celui de la période ${idx} ?`)) return;
+    const pid = currentPeriod;
+    const before = clone((state.planning || {})[pid]) || null;
+    const n = filledCount(before);
+    if (n) {
+      const ok = await confirmDanger({
+        title: `Remplacer la période ${idx + 1} ?`,
+        text: `Ses ${n} créneaux remplis seront remplacés par le planning de la période ${idx}, pour toute l'équipe. Vous pourrez annuler pendant 30 secondes.`,
+        word: "REMPLACER",
+        ok: "Remplacer",
+      });
+      if (!ok) return;
+    }
     const src = (state.planning || {})[prev] || {};
     const copy = {};
     for (const [k, v] of Object.entries(src)) {
       const val = typeof v === "string" ? { v } : v;
       if (val && val.v && FILLABLE_KEYS.has(k)) copy[k] = { v: val.v, by: (myName() || "Anonyme") + " (copie " + prev + ")", at: Date.now() };
     }
-    write({ ["planning/" + currentPeriod]: Object.keys(copy).length ? copy : null });
-    toast(`Période ${idx} copiée dans la période ${idx + 1}.`);
+    write({ ["planning/" + pid]: Object.keys(copy).length ? copy : null });
+    toast(`Période ${idx} copiée dans la période ${idx + 1}.`, {
+      action: "Annuler",
+      duration: UNDO_MS,
+      onAction: () => {
+        write({ ["planning/" + pid]: before });
+        toast(`Période ${idx + 1} rétablie comme avant.`);
+      },
+    });
   });
-  $("#btn-clear").addEventListener("click", () => {
-    if (!confirm(`Vider entièrement le planning de la période ${currentPeriod.slice(1)} ?`)) return;
-    write({ ["planning/" + currentPeriod]: null });
+  $("#btn-clear").addEventListener("click", async () => {
+    const pid = currentPeriod;
+    const num = pid.slice(1);
+    const before = clone((state.planning || {})[pid]) || null;
+    const n = filledCount(before);
+    if (!n) return toast(`La période ${num} est déjà vide.`);
+    const ok = await confirmDanger({
+      title: `Vider la période ${num} ?`,
+      text: `Les ${n} créneaux remplis seront effacés pour toute l'équipe. Vous pourrez annuler pendant 30 secondes.`,
+      word: "VIDER",
+      ok: "Vider la période",
+    });
+    if (!ok) return;
+    write({ ["planning/" + pid]: null });
+    toast(`Période ${num} vidée (${n} créneaux effacés).`, {
+      action: "Annuler",
+      duration: UNDO_MS,
+      onAction: () => {
+        write({ ["planning/" + pid]: before });
+        toast(`Période ${num} rétablie.`);
+      },
+    });
   });
   $("#btn-print").addEventListener("click", () => {
     if (currentView !== "planning") showView("planning");
