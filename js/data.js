@@ -7,18 +7,18 @@
 
 // Classes et couleurs : cycle 2 en dégradé froid (vert d'eau → violet), cycle 3 en dégradé chaud (jaune → corail)
 const CLASSES = [
-  { id: "CPA", color: "#CDEFE3" },
-  { id: "CPB", color: "#A4E3D2" },
-  { id: "CE1A", color: "#74D0C1" },
-  { id: "CE1B", color: "#8EC5EE" },
-  { id: "CE2A", color: "#9DB0F2" },
-  { id: "CE2B", color: "#B497EA" },
-  { id: "CM1A", color: "#FFF0B3" },
-  { id: "CM1B", color: "#FFDE7A" },
-  { id: "CM1C", color: "#FFC56B" },
-  { id: "CM1/CM2", color: "#FFA65C" },
-  { id: "CM2A", color: "#FF8A65" },
-  { id: "CM2B", color: "#F2675C" },
+  { id: "CPA", cycle: 2, color: "#CDEFE3" },
+  { id: "CPB", cycle: 2, color: "#A4E3D2" },
+  { id: "CE1A", cycle: 2, color: "#74D0C1" },
+  { id: "CE1B", cycle: 2, color: "#8EC5EE" },
+  { id: "CE2A", cycle: 2, color: "#9DB0F2" },
+  { id: "CE2B", cycle: 2, color: "#B497EA" },
+  { id: "CM1A", cycle: 3, color: "#FFF0B3" },
+  { id: "CM1B", cycle: 3, color: "#FFDE7A" },
+  { id: "CM1C", cycle: 3, color: "#FFC56B" },
+  { id: "CM1/CM2", cycle: 3, color: "#FFA65C" },
+  { id: "CM2A", cycle: 3, color: "#FF8A65" },
+  { id: "CM2B", cycle: 3, color: "#F2675C" },
 ];
 const UNAVAILABLE = { id: "Indisponible", color: "#A4A4A4" };
 
@@ -30,7 +30,8 @@ const DAYS = [
   { key: "ven", label: "Vendredi", plural: "Vendredis" },
 ];
 
-// Grille horaire (onglets P1 à P5). « closed » = jours marqués « Pas de classe ».
+// Grille horaire (onglets P1 à P5). « closed » = jours sans classe sur ce créneau.
+// « only » = créneau réservé à un cycle (pendant la récré de l'autre cycle).
 const GRID = [
   { start: "08:00", end: "08:15", min: 15 },
   { start: "08:15", end: "08:30", min: 15 },
@@ -38,7 +39,8 @@ const GRID = [
   { start: "08:45", end: "09:00", min: 15 },
   { start: "09:00", end: "09:15", min: 15 },
   { start: "09:15", end: "09:30", min: 15 },
-  { start: "09:30", end: "10:00", pause: "Récréation" },
+  { start: "09:30", end: "09:45", min: 15, only: 3, recre: 2 }, // récré du cycle 2
+  { start: "09:45", end: "10:00", min: 15, only: 2, recre: 3 }, // récré du cycle 3
   { start: "10:00", end: "10:15", min: 15 },
   { start: "10:15", end: "10:30", min: 15 },
   { start: "10:30", end: "10:45", min: 15 },
@@ -50,7 +52,9 @@ const GRID = [
   { start: "13:15", end: "13:30", min: 15, closed: ["mer"] },
   { start: "13:30", end: "13:45", min: 15, closed: ["mer"] },
   { start: "13:45", end: "14:00", min: 15, closed: ["mer"] },
-  { start: "14:00", end: "14:35", pause: "Récréation" },
+  { start: "14:00", end: "14:15", min: 15, only: 2, recre: 3, closed: ["mer"] }, // récré du cycle 3
+  { start: "14:15", end: "14:20", min: 5, closed: ["mer"] },
+  { start: "14:20", end: "14:35", min: 15, only: 3, recre: 2, closed: ["mer"] }, // récré du cycle 2
   { start: "14:35", end: "14:50", min: 15, closed: ["mer"] },
   { start: "14:50", end: "15:05", min: 15, closed: ["mer"] },
   { start: "15:05", end: "15:20", min: 15, closed: ["mer"] },
