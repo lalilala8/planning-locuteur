@@ -1,0 +1,49 @@
+# Planning du locuteur d'anglais 2027
+
+Site web pour remplir à plusieurs le planning hebdomadaire du locuteur d'anglais, période par période.
+Il reprend le fichier Excel *Planning locuteur d'anglais 2027* :
+
+- **Planning** : les 5 périodes (P1 à P5), la grille horaire de 8 h à 15 h 30 avec récréations, pause déjeuner et mercredi après-midi sans classe. On clique sur un créneau (ou on cliquer-glisse sur plusieurs) puis on choisit la classe. Le récapitulatif de la période (par semaine, sur la période, reste à l'année, créneaux encore libres) se met à jour tout seul.
+- **Décompte annuel** : heures programmées par classe, reste à faire par rapport au quota, état (À compléter / Complet / Dépassement), moyenne par semaine, capacité du locuteur.
+- **Calendrier et paramètres** : quota annuel, dates des périodes, jours sans classe avec la case « Exclure ? ». Les nombres de lundis, mardis… sont recalculés automatiquement.
+- Le prénom de la personne qui a rempli un créneau s'affiche au survol.
+- Boutons **Copier la période précédente**, **Vider la période**, **Exporter en Excel** et **Imprimer**.
+
+La période 1 est déjà remplie avec les données du fichier Excel.
+
+## Activer le planning partagé (à faire une seule fois, ~10 minutes)
+
+Sans cette étape, le site fonctionne en **mode local** : chaque personne ne voit que ses propres modifications.
+Pour que toute l'équipe travaille sur le même planning, il faut une petite base de données gratuite (Google Firebase) :
+
+1. Aller sur <https://console.firebase.google.com> et se connecter avec un compte Google.
+2. **Créer un projet** (nom au choix, par exemple `planning-locuteur`). Google Analytics n'est pas nécessaire.
+3. Dans le menu de gauche : **Créer** → **Realtime Database** → **Créer une base de données**.
+   Choisir l'emplacement **Belgique (europe-west1)**, puis **Démarrer en mode verrouillé**.
+4. Onglet **Règles** de la base : remplacer tout le contenu par le texte ci-dessous, puis **Publier** :
+
+   ```json
+   {
+     "rules": {
+       "planning-locuteur-2027": { ".read": true, ".write": true }
+     }
+   }
+   ```
+
+5. Onglet **Données** : copier l'adresse affichée en haut (elle ressemble à
+   `https://planning-locuteur-default-rtdb.europe-west1.firebasedatabase.app`).
+6. Sur GitHub, ouvrir le fichier [`js/config.js`](js/config.js), cliquer sur le crayon ✏️ et coller l'adresse entre les guillemets de `firebaseUrl`, puis **Commit changes**.
+
+Après une minute, rechargez le site : la pastille en haut à droite affiche **Synchronisé**.
+Les modifications de chacun apparaissent alors en direct chez tout le monde.
+
+> ⚠️ Toute personne qui a le lien du site peut modifier le planning : ne le partagez qu'avec l'équipe.
+> Pensez à faire de temps en temps un **Exporter en Excel** pour garder une sauvegarde.
+
+## L'année prochaine
+
+- Changer les dates et les jours fériés dans l'onglet **Calendrier et paramètres** du site, ou
+- partir d'un planning vierge en changeant `espace` dans `js/config.js` (par exemple `planning-locuteur-2028`)
+  et en mettant ce même nom dans les règles Firebase (étape 4).
+
+La liste des classes, leurs couleurs et la grille horaire se trouvent dans `js/data.js`.

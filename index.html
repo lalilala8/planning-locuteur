@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planning du locuteur d'anglais 2027</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>Planning du locuteur d'anglais</h1>
+        <span class="year">2027</span>
+      </div>
+      <div class="topbar-right">
+        <span id="sync" class="sync" title="État de la synchronisation">…</span>
+        <button id="who" class="btn ghost small" type="button" title="Changer de nom">Vous : —</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="planning" role="tab">Planning</button>
+      <button class="tab" data-view="decompte" role="tab">Décompte annuel</button>
+      <button class="tab" data-view="calendrier" role="tab">Calendrier et paramètres</button>
+    </nav>
+  </header>
+
+  <div id="local-banner" class="banner" hidden>
+    <strong>Mode local :</strong> le partage n'est pas encore configuré, vos modifications restent dans ce navigateur uniquement.
+    Voir le fichier <em>README</em> pour activer le planning partagé.
+  </div>
+
+  <main>
+    <!-- PLANNING -->
+    <section id="view-planning" class="view">
+      <div class="period-tabs" id="period-tabs"></div>
+      <p class="hint" id="period-info"></p>
+
+      <div class="toolbar">
+        <button class="btn" id="btn-copy" type="button">Copier la période précédente</button>
+        <button class="btn" id="btn-clear" type="button">Vider la période</button>
+        <span class="spacer"></span>
+        <button class="btn" id="btn-export" type="button">Exporter en Excel</button>
+        <button class="btn" id="btn-print" type="button">Imprimer</button>
+      </div>
+
+      <div class="planning-layout">
+        <div class="grid-wrap">
+          <table class="grid" id="grid"></table>
+          <p class="hint small">Cliquez sur un créneau pour choisir une classe. Pour remplir plusieurs créneaux d'un coup, cliquez-glissez sur la grille (ou Maj + clic). « (x j) » = jours de classe réels de la période, jours fériés déduits.</p>
+        </div>
+        <aside class="recap card">
+          <h2>Récapitulatif de la période</h2>
+          <table class="table compact" id="recap"></table>
+        </aside>
+      </div>
+    </section>
+
+    <!-- DÉCOMPTE -->
+    <section id="view-decompte" class="view" hidden>
+      <h2 class="section-title">Décompte annuel des heures d'anglais par classe</h2>
+      <p class="hint">Se met à jour tout seul à partir des plannings P1 à P5 (jours fériés déduits, voir l'onglet Calendrier).</p>
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <table class="table" id="decompte"></table>
+      </div>
+    </section>
+
+    <!-- CALENDRIER -->
+    <section id="view-calendrier" class="view" hidden>
+      <h2 class="section-title">Calendrier 2027 et paramètres</h2>
+      <div class="card">
+        <label class="field">
+          <span>Quota annuel par classe (heures)</span>
+          <input type="number" id="quota" min="0" step="0.5">
+        </label>
+      </div>
+      <div class="card">
+        <h3>Périodes</h3>
+        <table class="table" id="periods"></table>
+      </div>
+      <div class="card">
+        <h3>Jours sans classe</h3>
+        <p class="hint">Cochez « Exclure ? » pour retirer la journée du décompte d'heures.</p>
+        <table class="table" id="holidays"></table>
+        <button class="btn" id="btn-add-holiday" type="button">+ Ajouter un jour</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Choix de classe -->
+  <div id="picker" class="picker" hidden role="dialog" aria-label="Choisir une classe">
+    <div class="picker-head" id="picker-head"></div>
+    <div class="picker-grid" id="picker-grid"></div>
+    <div class="picker-foot">
+      <button class="btn small" id="picker-clear" type="button">Effacer</button>
+      <button class="btn small ghost" id="picker-cancel" type="button">Annuler</button>
+    </div>
+  </div>
+
+  <!-- Nom de la personne -->
+  <dialog id="name-dialog">
+    <form method="dialog">
+      <h3>Bonjour !</h3>
+      <p>Indiquez votre prénom : il apparaîtra au survol des créneaux que vous remplissez, pour que l'équipe sache qui a fait quoi.</p>
+      <input id="name-input" type="text" maxlength="40" placeholder="Votre prénom" autocomplete="given-name">
+      <div class="dialog-actions">
+        <button class="btn primary" value="ok">Valider</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
