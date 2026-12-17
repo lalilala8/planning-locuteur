@@ -91,6 +91,16 @@ const DEFAULT_SETTINGS = {
     h19: { date: "2027-11-23", label: "CSA et livrets C2-C3 (à cocher si pas d'élèves)", exclude: false },
     h20: { date: "2027-11-25", label: "CSA et livrets C2-C3 (à cocher si pas d'élèves)", exclude: false },
     h21: { date: "2027-11-26", label: "CSA et livrets C2-C3 (à cocher si pas d'élèves)", exclude: false },
+    m01: { date: "2027-03-03", label: "Conseil de cycle 1 — mercredi pédagogique sans élèves", exclude: true },
+    m02: { date: "2027-04-28", label: "Conseil de cycle 2 — mercredi pédagogique sans élèves", exclude: true },
+    m03: { date: "2027-06-30", label: "Conseil de cycle 3 — mercredi pédagogique sans élèves", exclude: true },
+    m04: { date: "2027-09-01", label: "Conseil de cycle 4 — mercredi pédagogique sans élèves", exclude: true },
+    m05: { date: "2027-11-24", label: "Conseil de cycle 5 — mercredi pédagogique sans élèves", exclude: true },
+    m06: { date: "2027-03-24", label: "Animation pédagogique 1 — mercredi pédagogique sans élèves", exclude: true },
+    m07: { date: "2027-05-26", label: "Animation pédagogique 2 — mercredi pédagogique sans élèves", exclude: true },
+    m08: { date: "2027-07-28", label: "Animation pédagogique 3 — mercredi pédagogique sans élèves", exclude: true },
+    m09: { date: "2027-09-15", label: "Animation pédagogique 4 — mercredi pédagogique sans élèves", exclude: true },
+    m10: { date: "2027-11-03", label: "Animation pédagogique 5 — mercredi pédagogique sans élèves", exclude: true },
   },
 };
 
