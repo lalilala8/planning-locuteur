@@ -5,26 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Planning du locuteur d'anglais 2027</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
+  <link rel="stylesheet" href="css/coco.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <h1>Planning du locuteur d'anglais</h1>
-        <span class="year">2027</span>
-      </div>
-      <div class="topbar-right">
-        <span id="sync" class="sync" title="État de la synchronisation">…</span>
-        <button id="who" class="btn ghost small" type="button" title="Changer de nom">Vous : —</button>
-      </div>
-    </div>
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-view="planning" role="tab">Planning</button>
-      <button class="tab" data-view="decompte" role="tab">Décompte annuel</button>
-      <button class="tab" data-view="calendrier" role="tab">Calendrier et paramètres</button>
+<body class="coco-page">
+  <header class="barre">
+    <nav class="coco-onglets" role="tablist" aria-label="Menu">
+      <button class="tab coco-onglet" data-view="planning" role="tab" type="button"><img class="onglet-av" src="img/coralie-avatar.webp" alt=""><span>Planning</span></button>
+      <button class="tab coco-onglet coco-onglet--maths" data-view="decompte" role="tab" type="button"><img class="onglet-av" src="img/mei.webp" alt=""><span>Décompte<span class="long"> annuel</span></span></button>
+      <button class="tab coco-onglet coco-onglet--qlm" data-view="calendrier" role="tab" type="button"><img class="onglet-av" src="img/wadra.webp" alt=""><span>Calendrier</span></button>
     </nav>
+    <div class="barre-droite">
+      <span id="sync" class="sync" title="État de la synchronisation">…</span>
+      <button id="who" class="btn small" type="button" title="Changer de nom">Vous : —</button>
+    </div>
   </header>
+
+  <section class="hero">
+    <img src="img/tao.webp" alt="">
+    <h1><span class="t1">Le planning du</span> <span class="t2">locuteur d'anglais <span class="annee">2027</span></span></h1>
+  </section>
 
   <div id="local-banner" class="banner" hidden>
     <strong>Mode local :</strong> le partage n'est pas encore configuré, vos modifications restent dans ce navigateur uniquement.
@@ -59,7 +59,7 @@
 
     <!-- DÉCOMPTE -->
     <section id="view-decompte" class="view" hidden>
-      <h2 class="section-title">Décompte annuel des heures d'anglais par classe</h2>
+      <h2 class="section-title titre-maths">Décompte annuel des heures d'anglais par classe</h2>
       <p class="hint">Se met à jour tout seul à partir des plannings P1 à P5 (jours fériés déduits, voir l'onglet Calendrier).</p>
       <div class="kpis" id="kpis"></div>
       <div class="card">
@@ -69,7 +69,7 @@
 
     <!-- CALENDRIER -->
     <section id="view-calendrier" class="view" hidden>
-      <h2 class="section-title">Calendrier 2027 et paramètres</h2>
+      <h2 class="section-title titre-qlm">Calendrier 2027 et paramètres</h2>
       <div class="card">
         <label class="field">
           <span>Quota annuel par classe (heures)</span>

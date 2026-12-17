@@ -363,7 +363,10 @@
   // Onglets
   function showView(view) {
     currentView = view;
-    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+    document.querySelectorAll(".tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.view === view);
+      b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false");
+    });
     document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + view));
     history.replaceState(null, "", "#" + view + (view === "planning" ? "/" + currentPeriod : ""));
     renderAll();

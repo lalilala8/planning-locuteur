@@ -47,3 +47,9 @@ Les modifications de chacun apparaissent alors en direct chez tout le monde.
   et en mettant ce même nom dans les règles Firebase (étape 4).
 
 La liste des classes, leurs couleurs et la grille horaire se trouvent dans `js/data.js`.
+
+## Présentation
+
+Le site reprend la charte graphique de *La classe de maîtresse Coco* : `css/coco.css` (couleurs, polices, cadres),
+les polices KG Red Hands et KG Always A Good Time (`fonts/`) et les personnages (`img/`).
+La mise en page propre au planning est dans `css/style.css`.
