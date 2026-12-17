@@ -224,7 +224,8 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   .period-tab.active { border: 0; background: none; box-shadow: none; padding: 0; align-items: flex-start; text-align: left; }
   .period-tab.active strong { color: var(--lagon-texte); }
   .period-tab.active span { color: var(--encre-douce); }
-  .planning-layout { grid-template-columns: 1fr 260px; gap: 10px; }
+  .planning-layout { display: block; }
+  .recap { display: none !important; }
   .grid, .card { box-shadow: none; }
   .grid td { height: 20px; font-size: 11px; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
