@@ -449,7 +449,7 @@
         tr.append(el("td", { class: "col-min" }, row.min));
         DAYS.forEach((d, c) => {
           if ((row.closed || []).includes(d.key)) {
-            tr.append(el("td", { class: "closed" }, "Pas de classe"));
+            tr.append(el("td", { class: "closed", "aria-hidden": "true" }));
             return;
           }
           const key = slotKey(d.key, row);
@@ -957,7 +957,7 @@
         rows.push([
           row.start + " – " + row.end,
           row.min,
-          ...DAYS.map((d) => ((row.closed || []).includes(d.key) ? "Pas de classe" : (cellValue(p, slotKey(d.key, row)) || {}).v || "")),
+          ...DAYS.map((d) => ((row.closed || []).includes(d.key) ? "" : (cellValue(p, slotKey(d.key, row)) || {}).v || "")),
         ]);
       }
       const t = yt.byPeriodTotals[p];
