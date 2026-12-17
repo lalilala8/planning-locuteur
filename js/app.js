@@ -144,6 +144,41 @@
     return typeof c === "string" ? { v: c } : c;
   }
 
+  // Changements ponctuels : exceptions/P#/w<N>/<clé> = { v, by, at, motif } ou { retire: true, … }
+  function excOf(pid, n) {
+    return ((state.exceptions || {})[pid] || {})["w" + n] || {};
+  }
+  function excCell(pid, n, key) {
+    const e = n ? excOf(pid, n)[key] : null;
+    return e && typeof e === "object" ? e : null;
+  }
+  /** Valeur réelle d'un créneau pour la semaine n : changement ponctuel, sinon planning habituel */
+  function weekValue(pid, n, key) {
+    const e = excCell(pid, n, key);
+    if (!e) return cellValue(pid, key);
+    return { v: e.retire ? "" : e.v || "", by: e.by, at: e.at, exc: e, base: cellValue(pid, key) };
+  }
+  const FILLABLE_BY_KEY = new Map(FILLABLE.map((f) => [f.key, f]));
+  /** Effet des changements ponctuels d'une semaine sur les minutes de chaque classe (jours sans élèves ignorés) */
+  function excEffects(pid, n, into) {
+    const res = into || {};
+    const w = weeksOf(pid)[n - 1];
+    if (!w) return res;
+    const add = (v, f, sign) => {
+      const ids = classesOf(v).filter((id) => id !== UNAVAILABLE.id);
+      for (const id of ids) res[id] = (res[id] || 0) + (sign * f.row.min) / ids.length;
+    };
+    for (const [key, e] of Object.entries(excOf(pid, n))) {
+      const f = FILLABLE_BY_KEY.get(key);
+      if (!f || !e || typeof e !== "object") continue;
+      const iso = isoOf(w.mon + f.c * DAY_MS);
+      if (!inPeriod(iso, pid) || dayOff(iso)) continue;
+      add((cellValue(pid, key) || {}).v, f, -1);
+      if (!e.retire) add(e.v, f, 1);
+    }
+    return res;
+  }
+
   /** Minutes par classe (par semaine et sur la période) + créneaux libres */
   function periodTotals(pid, cal) {
     cal = cal || periodCalendar(pid);
@@ -163,6 +198,10 @@
         res[id].period += (f.row.min * cal.counts[f.c]) / ids.length;
       }
     }
+    // Changements « cette semaine seulement »
+    const delta = {};
+    for (const wk of Object.keys((state.exceptions || {})[pid] || {})) excEffects(pid, +wk.slice(1), delta);
+    for (const [id, m] of Object.entries(delta)) if (res[id]) res[id].period = Math.max(0, res[id].period + m);
     return { classes: res, free };
   }
 
@@ -503,19 +542,27 @@
             return;
           }
           const key = slotKey(d.key, row);
-          const val = cellValue(currentPeriod, key);
+          const val = weekValue(currentPeriod, currentWeek, key);
           const v = val && val.v;
-          const ids = classesOf(v);
+          const exc = val && val.exc;
+          const retire = exc && exc.retire;
+          const shown = retire ? (val.base || {}).v || "" : v;
+          const ids = classesOf(shown);
           const multi = ids.length > 1;
-          const color = ids.length ? COLOR[ids[0]] : v ? "#eee" : null;
+          const color = retire ? null : ids.length ? COLOR[ids[0]] : v ? "#eee" : null;
           let style = color ? { background: color, color: textColorFor(color) } : null;
-          if (multi) {
+          if (multi && !retire) {
             const step = 100 / ids.length;
             const stops = ids.map((id, i) => `${COLOR[id]} ${i * step}% ${(i + 1) * step}%`).join(", ");
             style = { background: `linear-gradient(90deg, ${stops})`, color: "var(--encre)" };
           }
           let title = `${d.label} ${row.start} – ${row.end}`;
-          if (v) {
+          if (exc) {
+            const base = ((val.base || {}).v) || "";
+            title += retire ? ` : ${base} retirée cette semaine seulement` : ` : ${multi ? ids.join(" + ") : v} cette semaine seulement` + (base ? ` (habituellement ${base})` : "");
+            if (exc.motif) title += `\nMotif : ${exc.motif}`;
+            if (exc.by) title += `\nModifié par ${exc.by}`;
+          } else if (v) {
             title += ` : ${multi ? ids.join(" + ") : v}`;
             if (multi) title += `\nTemps partagé : ${String(Math.round((row.min / ids.length) * 10) / 10).replace(".", ",")} min par classe`;
             if (val.by || val.at) {
@@ -526,7 +573,7 @@
           const td = el(
             "td",
             {
-              class: "slot" + (v ? " filled" : "") + (multi ? " multi" : "") + (v === UNAVAILABLE.id ? " unavailable" : "") + (selection.has(key) ? " selected" : "") + (wd[c].off ? " off" : ""),
+              class: "slot" + (v ? " filled" : "") + (multi ? " multi" : "") + (exc ? " exc" + (retire ? " retire" : "") + (excFirst(key, r, c) ? " exc-first" : "") : "") + (v === UNAVAILABLE.id ? " unavailable" : "") + (selection.has(key) ? " selected" : "") + (wd[c].off ? " off" : ""),
               "data-key": key,
               "data-r": r,
               "data-c": c,
@@ -534,7 +581,7 @@
               tabindex: 0,
               style,
             },
-            multi ? ids.join(" + ") : v || ""
+            multi ? ids.join(" + ") : shown || ""
           );
           tr.append(td);
         });
@@ -542,6 +589,15 @@
       tbody.append(tr);
     });
     table.append(tbody);
+  }
+
+  /** Première case d'une suite de cases changées (pour l'étiquette « cette semaine ») */
+  function excFirst(key, r, c) {
+    const e = excCell(currentPeriod, currentWeek, key);
+    const prev = GRID[r - 1];
+    if (!prev || !prev.min || (prev.closed || []).includes(DAYS[c].key)) return true;
+    const pe = excCell(currentPeriod, currentWeek, slotKey(DAYS[c].key, prev));
+    return !pe || !!pe.retire !== !!e.retire || (pe.v || "") !== (e.v || "");
   }
 
   // Mini-jauge du quota annuel utilisé (récapitulatif de la période)
@@ -589,6 +645,7 @@
   function renderPlanning() {
     renderPeriodTabs();
     renderWeekSel();
+    renderExcBanner();
     renderGrid();
     renderRecap();
   }
@@ -687,7 +744,18 @@
       head = `${cells.length} créneaux · ${fmtDur(minutes)} / semaine · ${days.join(", ")}`;
     }
     $("#picker-head").textContent = head;
-    const current = keys.length === 1 ? (cellValue(currentPeriod, keys[0]) || {}).v : null;
+    // Pour quand ? Toute la période, ou cette semaine seulement
+    const wk = weeksOf(currentPeriod)[currentWeek - 1];
+    $("#pk-quand").hidden = !wk;
+    if (wk) {
+      $("#pk-tout small").textContent = `les ${weeksOf(currentPeriod).length} semaines`;
+      $("#pk-sem small").textContent = `sem. ${currentWeek} · ${fmtCourt(wk.mon)} → ${fmtCourt(wk.fri)}`;
+    }
+    const excKeys = keys.map((k) => excCell(currentPeriod, currentWeek, k)).filter(Boolean);
+    setScope(wk && excKeys.length ? "semaine" : "periode");
+    const motifs = [...new Set(excKeys.map((e) => e.motif || ""))];
+    $("#pk-motif").value = motifs.length === 1 ? motifs[0] : "";
+    const current = keys.length === 1 ? (weekValue(currentPeriod, currentWeek, keys[0]) || {}).v : null;
     const currentIds = classesOf(current);
     multiMode = currentIds.length > 1;
     picked = new Set(multiMode ? currentIds : []);
@@ -700,6 +768,18 @@
     const first = $("#picker-grid").querySelector("button");
     if (first && !matchMedia("(pointer: coarse)").matches) first.focus({ preventScroll: true });
   }
+  let pickerScope = "periode";
+  function setScope(sc) {
+    pickerScope = sc;
+    $("#pk-tout").classList.toggle("on", sc === "periode");
+    $("#pk-sem").classList.toggle("on", sc === "semaine");
+    $("#pk-tout").setAttribute("aria-pressed", String(sc === "periode"));
+    $("#pk-sem").setAttribute("aria-pressed", String(sc === "semaine"));
+    $("#pk-motif-l").hidden = sc !== "semaine";
+    placePicker();
+  }
+  $("#pk-tout").addEventListener("click", () => setScope("periode"));
+  $("#pk-sem").addEventListener("click", () => setScope("semaine"));
   let pickerAnchor = null;
   function placePicker() {
     if (picker.hidden || !pickerAnchor) return;
@@ -777,12 +857,25 @@
   }
   function assign(value) {
     const updates = {};
+    const by = myName() || "Anonyme", at = Date.now();
+    const semaine = pickerScope === "semaine" && !!weeksOf(currentPeriod)[currentWeek - 1];
+    const motif = $("#pk-motif").value.trim().slice(0, 80);
     for (const key of selection) {
       if (!FILLABLE_KEYS.has(key)) continue;
-      updates[`planning/${currentPeriod}/${key}`] = value ? { v: value, by: myName() || "Anonyme", at: Date.now() } : null;
+      const excPath = `exceptions/${currentPeriod}/w${currentWeek}/${key}`;
+      if (semaine) {
+        const base = (cellValue(currentPeriod, key) || {}).v || "";
+        const e = value ? { v: value, by, at } : { retire: true, by, at };
+        if (motif) e.motif = motif;
+        updates[excPath] = (value || "") === base ? null : e;
+      } else {
+        updates[`planning/${currentPeriod}/${key}`] = value ? { v: value, by, at } : null;
+        if (excCell(currentPeriod, currentWeek, key)) updates[excPath] = null;
+      }
     }
     closePicker();
     write(updates);
+    if (semaine) toast(`Changement enregistré pour la semaine ${currentWeek} seulement.`);
   }
   $("#picker-clear").addEventListener("click", () => assign(null));
   $("#picker-cancel").addEventListener("click", () => closePicker());
@@ -792,7 +885,8 @@
   document.addEventListener("pointerdown", (e) => {
     if (!picker.hidden && !picker.contains(e.target) && !e.target.closest("td.slot")) closePicker();
   });
-  window.addEventListener("resize", () => closePicker());
+  // (le clavier de l'iPad peut redimensionner la fenêtre pendant la saisie du motif)
+  window.addEventListener("resize", () => { if (!picker.contains(document.activeElement)) closePicker(); });
 
   // Barre d'outils
   $("#btn-copy").addEventListener("click", async () => {
@@ -801,6 +895,7 @@
     const prev = PERIOD_IDS[idx - 1];
     const pid = currentPeriod;
     const before = clone((state.planning || {})[pid]) || null;
+    const beforeExc = clone((state.exceptions || {})[pid]) || null;
     const n = filledCount(before);
     if (n) {
       const ok = await confirmDanger({
@@ -817,12 +912,12 @@
       const val = typeof v === "string" ? { v } : v;
       if (val && val.v && FILLABLE_KEYS.has(k)) copy[k] = { v: val.v, by: (myName() || "Anonyme") + " (copie " + prev + ")", at: Date.now() };
     }
-    write({ ["planning/" + pid]: Object.keys(copy).length ? copy : null });
+    write({ ["planning/" + pid]: Object.keys(copy).length ? copy : null, ["exceptions/" + pid]: null });
     toast(`Période ${idx} copiée dans la période ${idx + 1}.`, {
       action: "Annuler",
       duration: UNDO_MS,
       onAction: () => {
-        write({ ["planning/" + pid]: before });
+        write({ ["planning/" + pid]: before, ["exceptions/" + pid]: beforeExc });
         toast(`Période ${idx + 1} rétablie comme avant.`);
       },
     });
@@ -831,21 +926,22 @@
     const pid = currentPeriod;
     const num = pid.slice(1);
     const before = clone((state.planning || {})[pid]) || null;
+    const beforeExc = clone((state.exceptions || {})[pid]) || null;
     const n = filledCount(before);
-    if (!n) return toast(`La période ${num} est déjà vide.`);
+    if (!n && !beforeExc) return toast(`La période ${num} est déjà vide.`);
     const ok = await confirmDanger({
       title: `Vider la période ${num} ?`,
-      text: `Les ${n} créneaux remplis seront effacés pour toute l'équipe. Vous pourrez annuler pendant 30 secondes.`,
+      text: `Les ${n} créneaux remplis${beforeExc ? " et les changements ponctuels" : ""} seront effacés pour toute l'équipe. Vous pourrez annuler pendant 30 secondes.`,
       word: "VIDER",
       ok: "Vider la période",
     });
     if (!ok) return;
-    write({ ["planning/" + pid]: null });
+    write({ ["planning/" + pid]: null, ["exceptions/" + pid]: null });
     toast(`Période ${num} vidée (${n} créneaux effacés).`, {
       action: "Annuler",
       duration: UNDO_MS,
       onAction: () => {
-        write({ ["planning/" + pid]: before });
+        write({ ["planning/" + pid]: before, ["exceptions/" + pid]: beforeExc });
         toast(`Période ${num} rétablie.`);
       },
     });
@@ -1072,6 +1168,16 @@
       X.utils.book_append_sheet(wb, ws, p);
     }
 
+    const excRows = [["Changements « cette semaine seulement »"], [], ["Période", "Semaine", "Date", "Horaire", "Changement", "Motif", "Par"]];
+    for (const p of PERIOD_IDS)
+      for (const wk of Object.keys((state.exceptions || {})[p] || {}).map((k) => +k.slice(1)).sort((a, b) => a - b))
+        for (const g of excGroups(p, wk)) excRows.push([p, wk, g.iso ? fmtDate(g.iso) : g.day, `${g.start} – ${g.end}`, excTexte(g) + (g.off ? " (jour sans élèves)" : ""), g.motif, g.by]);
+    if (excRows.length > 3) {
+      const wsE = X.utils.aoa_to_sheet(excRows);
+      wsE["!cols"] = [{ wch: 9 }, { wch: 9 }, { wch: 12 }, { wch: 15 }, { wch: 34 }, { wch: 28 }, { wch: 16 }];
+      X.utils.book_append_sheet(wb, wsE, "Changements");
+    }
+
     const calRows = [["Calendrier et paramètres"], [], ["Quota annuel par classe (automatique)", fmtDur(yearTotals().quotaMin)], [], ["Période", "Début", "Fin", ...DAYS.map((d) => d.plural), "Jours de classe", "Semaines"]];
     for (const p of PERIOD_IDS) {
       const c = yt.yc.per[p];
@@ -1244,6 +1350,13 @@
 
   // --- Planning : choix de la semaine et panneau de séance --------------------
   let currentWeek = 1;
+  /** « · changements ponctuels : sem. 3, 5 » */
+  function excWeeksInfo() {
+    const ws = Object.keys((state.exceptions || {})[currentPeriod] || {}).map((k) => +k.slice(1)).filter((n) => excGroups(currentPeriod, n).length).sort((a, b) => a - b);
+    if (!ws.length) return null;
+    return el("span", { class: "ws-exc" }, " · ✏️ changements ponctuels : ",
+      ws.flatMap((n, i) => [i ? ", " : "", el("button", { type: "button", class: "ws-exc-lien", onclick: () => { currentWeek = n; renderPlanning(); } }, "sem. " + n)]));
+  }
   function renderWeekSel() {
     const box = $("#week-sel");
     box.innerHTML = "";
@@ -1257,9 +1370,71 @@
       el("div", { class: "ws-lbl" }, el("b", {}, `Semaine ${currentWeek}`), el("span", {}, ` du ${fmtJour(w.mon)} au ${fmtJour(w.fri, true)}`)),
       el("button", { class: "ws-arr", type: "button", "aria-label": "Semaine suivante", disabled: currentWeek >= weeks.length, onclick: () => { currentWeek++; renderPlanning(); } }, "›"),
       today ? el("button", { class: "btn small", type: "button", onclick: () => { currentPeriod = today.pid; currentWeek = today.n; showView("planning"); } }, "Cette semaine") : null,
-      el("span", { class: "ws-info" }, `Période ${currentPeriod.slice(1)} · semaines 1 à ${weeks.length}`)
+      el("span", { class: "ws-info" }, `Période ${currentPeriod.slice(1)} · semaines 1 à ${weeks.length}`, excWeeksInfo())
     );
   }
+  /** Changements ponctuels d'une semaine, regroupés en blocs (même jour, cases qui se suivent, même changement) */
+  function excGroups(pid, n) {
+    const ex = excOf(pid, n);
+    const w = weeksOf(pid)[n - 1];
+    const out = [];
+    DAYS.forEach((d, c) => {
+      let cur = null;
+      for (const row of GRID) {
+        const key = row.min && !(row.closed || []).includes(d.key) ? slotKey(d.key, row) : null;
+        const e = key && ex[key] && typeof ex[key] === "object" ? ex[key] : null;
+        if (!e) { cur = null; continue; }
+        const base = (cellValue(pid, key) || {}).v || "";
+        const sig = [e.retire ? "" : e.v, base, e.motif || "", e.by || ""].join("|");
+        if (cur && cur.sig === sig) { cur.end = row.end; cur.keys.push(key); continue; }
+        const iso = w ? isoOf(w.mon + c * DAY_MS) : null;
+        cur = { sig, c, day: d.label, iso, start: row.start, end: row.end, keys: [key], v: e.retire ? "" : e.v, retire: !!e.retire, base, motif: e.motif || "", by: e.by || "",
+          off: iso && (!inPeriod(iso, pid) || dayOff(iso)) };
+        out.push(cur);
+      }
+    });
+    return out;
+  }
+  const excTexte = (g) => (g.retire ? `${g.base || "Créneau"} retirée` : g.base ? `${g.v} à la place de ${g.base}` : `${g.v} ajoutée`);
+
+  function renderExcBanner() {
+    const box = $("#exc-bandeau");
+    box.innerHTML = "";
+    const groups = excGroups(currentPeriod, currentWeek);
+    $("#week-sel").classList.toggle("a-exc", groups.length > 0);
+    box.hidden = !groups.length;
+    if (!groups.length) return;
+    const pid = currentPeriod, n = currentWeek;
+    const eff = excEffects(pid, n);
+    const effList = CLASSES.filter((c) => Math.round(eff[c.id] || 0)).map((c) => {
+      const m = Math.round(eff[c.id]);
+      return el("span", { class: m > 0 ? "p" : "m" }, `${c.id} ${m > 0 ? "+" : "−"}${Math.abs(m) < 60 ? Math.abs(m) + " min" : fmtDur(Math.abs(m))}`);
+    });
+    const effEl = el("div", { class: "eff" }, effList.length ? "Effet sur le décompte : " : "Aucun effet sur le décompte.");
+    effList.forEach((x, i) => app(effEl, i ? " · " : null, x));
+    const ul = el("ul");
+    for (const g of groups) {
+      app(ul, el("li", {},
+        `${g.day} ${g.start} – ${g.end} : `, el("b", {}, excTexte(g)),
+        g.motif || g.by ? el("i", {}, ` (${[g.motif, g.by].filter(Boolean).join(" — ")})`) : null,
+        g.off ? el("i", { class: "exc-off" }, " · jour sans élèves, sans effet") : null,
+        el("button", { class: "exc-annule", type: "button", title: "Rétablir le planning habituel pour ce créneau", onclick: () => {
+          const up = {};
+          for (const k of g.keys) up[`exceptions/${pid}/w${n}/${k}`] = null;
+          write(up);
+          toast("Créneau rétabli comme d'habitude.");
+        } }, "Annuler")));
+    }
+    app(box,
+      el("span", { class: "ico", "aria-hidden": "true" }, "✏️"),
+      el("div", { class: "tx" }, el("b", {}, `Semaine ${n} : ${groups.length} changement${groups.length > 1 ? "s" : ""} pour cette semaine seulement`), ul, effEl),
+      el("button", { class: "btn small", type: "button", onclick: () => {
+        const before = clone(excOf(pid, n));
+        write({ [`exceptions/${pid}/w${n}`]: null });
+        toast(`Semaine ${n} : planning habituel rétabli.`, { action: "Annuler", duration: UNDO_MS, onAction: () => write({ [`exceptions/${pid}/w${n}`]: before }) });
+      } }, "Revenir au planning habituel"));
+  }
+
   /** Jours de la semaine choisie : { iso, off } pour chaque jour du lundi au vendredi */
   function weekDays() {
     const w = weeksOf(currentPeriod)[currentWeek - 1];
@@ -1273,7 +1448,7 @@
 
   /** Bloc continu d'une même valeur autour d'un créneau (ex. 08:00 – 08:45) */
   function blockAround(r, c, v) {
-    const same = (i) => { const row = GRID[i]; return row && row.min && !(row.closed || []).includes(DAYS[c].key) && (cellValue(currentPeriod, slotKey(DAYS[c].key, row)) || {}).v === v; };
+    const same = (i) => { const row = GRID[i]; return row && row.min && !(row.closed || []).includes(DAYS[c].key) && (weekValue(currentPeriod, currentWeek, slotKey(DAYS[c].key, row)) || {}).v === v; };
     let r0 = r, r1 = r;
     while (same(r0 - 1)) r0--;
     while (same(r1 + 1)) r1++;
@@ -1285,7 +1460,8 @@
   let spCell = null;
   function openSeancePanel(td) {
     const p = posOf(td);
-    const v = (cellValue(currentPeriod, p.key) || {}).v;
+    const val = weekValue(currentPeriod, currentWeek, p.key) || {};
+    const v = val.v;
     const ids = classesOf(v).filter((id) => id !== UNAVAILABLE.id);
     if (!ids.length) return openPicker(td);
     closePicker(true);
@@ -1302,6 +1478,10 @@
     );
     const corps = el("div", { class: "sp-corps" });
     if (day.off) app(corps, el("p", { class: "sp-off" }, `Pas de classe ce jour-là${day.motif ? " : " + day.motif : " (" + day.off + ")"}.`));
+    if (val.exc) {
+      const base = (val.base || {}).v;
+      app(corps, el("p", { class: "sp-exc" }, `✏️ Cette semaine seulement${base ? ", à la place de " + base : ""}` + (val.exc.motif ? ` · ${val.exc.motif}` : "") + (val.exc.by ? ` — ${val.exc.by}` : "")));
+    }
     for (const id of ids) {
       if (ids.length > 1) app(corps, el("h3", { class: "sp-sous", style: { borderColor: COLOR[id] } }, id));
       app(corps, seanceView(id, currentPeriod, currentWeek));
@@ -1335,7 +1515,7 @@
   /** Ouvre la séance si l'on touche une seule classe déjà placée, sinon le choix de classe */
   function openCell(td) {
     if (selection.size === 1 && td) {
-      const v = (cellValue(currentPeriod, td.dataset.key) || {}).v;
+      const v = (weekValue(currentPeriod, currentWeek, td.dataset.key) || {}).v;
       if (classesOf(v).some((id) => id !== UNAVAILABLE.id)) return openSeancePanel(td);
     }
     openPicker(td);
@@ -1383,11 +1563,12 @@
     for (const row of GRID) {
       if (row.pause) { cur = null; out.push({ pause: row.pause, start: row.start, end: row.end }); continue; }
       if ((row.closed || []).includes(DAYS[c].key)) { cur = null; continue; }
-      const v = (cellValue(w.pid, slotKey(DAYS[c].key, row)) || {}).v;
+      const val = weekValue(w.pid, w.n, slotKey(DAYS[c].key, row)) || {};
+      const v = val.v;
       const ids = classesOf(v).filter((id) => id !== UNAVAILABLE.id);
       if (!ids.length) { cur = null; continue; }
-      if (cur && cur.v === v) { cur.end = row.end; cur.min += row.min; continue; }
-      cur = { v, ids, start: row.start, end: row.end, min: row.min };
+      if (cur && cur.v === v) { cur.end = row.end; cur.min += row.min; cur.exc = cur.exc || !!val.exc; continue; }
+      cur = { v, ids, start: row.start, end: row.end, min: row.min, exc: !!val.exc };
       out.push(cur);
     }
     // Pauses seulement entre deux classes
@@ -1437,7 +1618,7 @@
       app(liste, 
         el("button", { class: "mj-item" + (on ? " on" : "") + (su.fait ? " fait" : ""), type: "button", "aria-expanded": String(on), onclick: () => { mjSel = b.start; renderJournee(); } },
           el("span", { class: "mj-cl", style: bandStyle(b.ids) }, b.ids.join(" + ")),
-          el("span", { class: "mj-tx" }, el("b", {}, themes.join(" · ") || "Séance à remplir"), el("small", {}, `${b.start} – ${b.end} · ${fmtDur(b.min)}`)),
+          el("span", { class: "mj-tx" }, el("b", {}, themes.join(" · ") || "Séance à remplir"), el("small", {}, `${b.start} – ${b.end} · ${fmtDur(b.min)}` + (b.exc ? " · ✏️ cette semaine seulement" : ""))),
           su.fait ? el("span", { class: "mj-ok", "aria-label": "Séance faite" }, "✓") : el("span", { class: "mj-chev" }, wide ? "›" : on ? "▴" : "▾"))
       );
       if (on && !wide) app(liste, journeeFiche(b, w, true));

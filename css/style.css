@@ -385,11 +385,54 @@ body.vue-journee .hero { display: none; }
   .se-lien .t { grid-column: 1 / -1; }
 }
 
+
+/* ==========================================================================
+   Changements « cette semaine seulement »
+   ========================================================================== */
+.pk-quand { margin: -2px 0 12px; }
+.pk-quand[hidden] { display: none; }
+.pk-quand > span { display: block; font: 700 13px var(--font-texte); color: var(--lagon-texte); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.pk-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pk-seg button { min-height: 50px; border: var(--bord) solid var(--lagon); border-radius: var(--arrondi-petit); background: var(--carte); font: 700 14px/1.15 var(--font-texte); color: var(--lagon-texte); cursor: pointer; padding: 4px 6px; }
+.pk-seg button small { display: block; font-weight: 500; font-size: 12px; color: var(--encre-douce); margin-top: 2px; }
+.pk-seg button.on { background: var(--lagon); color: var(--sur-couleur); }
+.pk-seg button.on small { color: #e6fbfd; }
+.pk-motif { display: block; margin-top: 8px; }
+.pk-motif[hidden] { display: none; }
+.pk-motif input { width: 100%; min-height: 42px; border: 2px solid var(--papier-grille); border-radius: var(--arrondi-petit); padding: 8px 10px; font: 400 15px var(--font-texte); color: var(--encre); }
+.pk-motif input:focus { outline: none; border-color: var(--lagon); }
+
+.grid td.slot.exc { box-shadow: inset 0 0 0 3px var(--encre); }
+.grid td.slot.exc-first { position: relative; }
+.grid td.slot.exc-first::after { content: "cette semaine"; position: absolute; top: -8px; right: 4px; background: var(--encre); color: #fff; font: 700 10px/1 var(--font-texte); padding: 3px 6px; border-radius: 999px; z-index: 2; pointer-events: none; }
+.grid td.slot.retire { background: repeating-linear-gradient(135deg, #f3f5f7 0 6px, #e3e8ec 6px 12px); color: #8b95a7; text-decoration: line-through; }
+.grid td.slot.retire.selected { background: var(--lagon-surligneur); }
+
+.exc-bandeau { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--carte); border: var(--bord) solid var(--encre); border-radius: var(--arrondi); padding: 10px 14px; margin: 0 0 12px; box-shadow: 0 3px 0 var(--encre); }
+.exc-bandeau[hidden] { display: none; }
+.exc-bandeau .ico { font-size: 22px; }
+.exc-bandeau .tx { flex: 1; min-width: 260px; font-size: 15px; color: var(--encre); }
+.exc-bandeau ul { margin: 4px 0 0; padding-left: 18px; }
+.exc-bandeau li { margin: 3px 0; }
+.exc-bandeau i { color: var(--encre-douce); }
+.exc-bandeau .exc-off { color: var(--soutien-fonce); }
+.exc-annule { margin-left: 8px; min-height: 30px; padding: 0 10px; border: 2px solid var(--papier-grille); border-radius: 999px; background: var(--carte); font: 600 13px var(--font-texte); color: var(--lagon-texte); cursor: pointer; }
+.exc-annule:hover { border-color: var(--lagon); }
+.exc-bandeau .eff { margin-top: 6px; color: var(--encre-douce); font-size: 14px; }
+.exc-bandeau .eff .p { color: var(--reussite); font-weight: 700; }
+.exc-bandeau .eff .m { color: var(--maths, #c0262d); font-weight: 700; }
+.exc-bandeau > .btn { margin: 0; }
+.ws-exc-lien { border: 0; background: none; padding: 0; font: 700 14.5px var(--font-texte); color: var(--lagon-texte); text-decoration: underline; cursor: pointer; }
+.sp-exc { background: var(--carte); border: 2px solid var(--encre); border-radius: var(--arrondi-petit); padding: 8px 12px; margin: 0 0 14px; font-weight: 600; color: var(--encre); }
+
 /* ---------- Impression ---------- */
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
   body, .coco-page { background: #fff; font-size: 11px; }
-  .barre, .toolbar, .banner, .picker, .toast, .hint.small, .period-tab:not(.active), .week-sel, .seance-panel, .sp-fond { display: none !important; }
+  .barre, .toolbar, .banner, .picker, .toast, .hint.small, .period-tab:not(.active), .week-sel:not(.a-exc), .seance-panel, .sp-fond, .exc-bandeau, .week-sel .ws-arr, .week-sel .btn, .week-sel .ws-info { display: none !important; }
+  .week-sel.a-exc { position: absolute; top: 6px; right: 14px; margin: 0; }
+  .week-sel.a-exc .ws-lbl::after { content: " · avec les changements ponctuels de cette semaine"; color: var(--encre-douce); font-size: 13px; }
+  .grid td.slot.exc-first::after { display: none; }
   .grid td.slot.off { opacity: 1; filter: none; }
   .grid th.off { background: var(--lagon); }
   .grid th .jour-off { display: none; }
