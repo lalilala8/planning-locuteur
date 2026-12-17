@@ -72,6 +72,8 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .btn.primary:hover { background: var(--lagon-texte); }
 .btn.danger { --c: var(--maths); --c-fonce: var(--maths-fonce); --c-texte: var(--sur-couleur); }
 .btn.danger:hover:not(:disabled) { background: var(--maths-fonce); }
+.btn.efface { --c-fonce: var(--maths); --c-texte: var(--maths); }
+.btn.efface:hover:not(:disabled) { background: var(--maths-clair, #fde3e4); }
 .btn.ghost { --c-fonce: var(--trait); --c-texte: var(--encre-douce); }
 .btn.small { min-height: 38px; padding: 0 12px; font-size: 15px; }
 .barre-droite .btn.small { border-radius: var(--arrondi-pilule); --c-fonce: var(--encre); --c-texte: var(--encre); }

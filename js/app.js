@@ -1333,7 +1333,7 @@
     const bloc = (titre, ...contenu) => app(wrap, el("div", { class: "bloc" }, el("h4", {}, titre), ...contenu));
     if (s.theme) bloc("Thème / objectif", el("p", { class: "theme" }, s.theme));
     if (s.vocab) bloc("Vocabulaire ou structures", el("div", { class: "voc" }, splitVocab(s.vocab).map((x) => el("span", {}, x))));
-    if (s.deroule) bloc("Déroulé", el("ol", {}, s.deroule.split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean).map((x) => el("li", {}, x))));
+    if (s.deroule) bloc("Déroulé de cette semaine", el("ol", {}, s.deroule.split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean).map((x) => el("li", {}, x))));
     if (s.materiel) bloc("Matériel", el("p", {}, s.materiel));
     const liens = liensOf(s).map((l) => lienEl("🔗 " + lienLabel(l), l.u)).filter(Boolean);
     if (liens.length) bloc("Liens", el("div", { class: "liens" }, liens));
@@ -1356,9 +1356,19 @@
     const a = document.activeElement;
     return view.contains(a) && a.matches("input[type=text], input[type=url], input:not([type]), textarea");
   }
+  // Pendant un appui (souris ou doigt), on ne redessine pas : sinon le bouton visé
+  // disparaît sous le doigt quand le champ quitté s'enregistre, et le clic est perdu.
+  let pressing = false;
+  document.addEventListener("pointerdown", () => { pressing = true; }, true);
+  const relache = () => setTimeout(() => {
+    pressing = false;
+    if ([...dirtyViews].some((id) => !isTyping($("#" + id)))) renderAll();
+  }, 0);
+  document.addEventListener("pointerup", relache, true);
+  document.addEventListener("pointercancel", relache, true);
   function guardRender(viewId, fn) {
     const view = $("#" + viewId);
-    if (isTyping(view)) return dirtyViews.add(viewId);
+    if (pressing || isTyping(view)) return dirtyViews.add(viewId);
     dirtyViews.delete(viewId);
     fn();
   }
@@ -1764,7 +1774,7 @@
     app(body, 
       champ("theme", "Thème / objectif", { ph: "Ex. : Colours · nommer 6 couleurs" }),
       champ("vocab", "Vocabulaire ou structures", { ph: "Séparez par des virgules : red, blue, What colour is it?" }),
-      champ("deroule", "Déroulé de la séance", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
+      champ("deroule", "Déroulé de cette semaine (valable pour toutes les séances de la semaine)", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
       champ("materiel", "Matériel", { ph: "Ex. : flashcards, enceinte, fiche coloriage" })
     );
     // Liens
@@ -1801,7 +1811,34 @@
         updates[`${base}/at`] = Date.now();
         write(updates);
         toast(`Semaine ${wk.n - 1} dupliquée.`);
-      } }, "Dupliquer la semaine précédente"));
+      } }, `← Reprendre la semaine ${wk.n - 1}`));
+    // Dupliquer la séance vers la semaine suivante (ou la semaine 1 de la période suivante)
+    const nbSem = weeksOf(sePeriod).length;
+    const pIdx = PERIOD_IDS.indexOf(sePeriod);
+    const cible = wk.n < nbSem ? { pid: sePeriod, n: wk.n + 1 } : pIdx < PERIOD_IDS.length - 1 ? { pid: PERIOD_IDS[pIdx + 1], n: 1 } : null;
+    if (cible) {
+      const nomCible = cible.pid === sePeriod ? `semaine ${cible.n}` : `semaine 1 de la période ${cible.pid.slice(1)}`;
+      app(pied, el("button", { class: "btn small primary", type: "button", onclick: () => {
+        const cur = seanceOf(seClasse, sePeriod, wk.n) || {}; // état à jour (le champ en cours vient d'être enregistré)
+        if (!seanceFilled(cur)) return toast(`La semaine ${wk.n} est vide : rien à dupliquer.`);
+        if (seanceFilled(seanceOf(seClasse, cible.pid, cible.n)) && !confirm(`La ${nomCible} est déjà remplie. La remplacer par cette séance ?`)) return;
+        const dest = `seances/${classKey(seClasse)}/${cible.pid}/w${cible.n}`;
+        const updates = {};
+        for (const f of SEANCE_FIELDS) updates[`${dest}/${f}`] = clone(cur[f]) || null;
+        updates[`${dest}/by`] = myName() || "Anonyme";
+        updates[`${dest}/at`] = Date.now();
+        write(updates);
+        toast(`Séance dupliquée en ${nomCible}.`, { action: "Voir", onAction: () => goSeances(seClasse, cible.pid, cible.n) });
+      } }, `Dupliquer la séance en ${nomCible} →`));
+    }
+    // Effacer la séance (avec 30 secondes pour annuler)
+    app(pied, el("button", { class: "btn small efface", type: "button", onclick: () => {
+      const avant = clone(seanceOf(seClasse, sePeriod, wk.n));
+      if (!seanceFilled(avant)) return toast(`La semaine ${wk.n} est déjà vide.`);
+      if (!confirm(`Effacer la séance de la semaine ${wk.n} (${seClasse}) ?`)) return;
+      write({ [base]: null });
+      toast(`Séance de la semaine ${wk.n} effacée.`, { action: "Annuler", duration: UNDO_MS, onAction: () => { write({ [base]: avant }); toast("Séance rétablie."); } });
+    } }, "Effacer la séance"));
     app(pied, el("span", { class: "se-info" }, s.at ? `Enregistré automatiquement${s.by ? " · par " + s.by : ""}, le ${new Date(s.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}` : "Enregistré automatiquement dès que vous quittez un champ."));
     app(body, pied);
     return body;
