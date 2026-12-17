@@ -129,6 +129,13 @@
     return { counts, days: counts.reduce((a, b) => a + b, 0), weeks, per };
   }
 
+  /** Classes d'un créneau : « CPA, CPB » -> ["CPA", "CPB"] */
+  function classesOf(v) {
+    if (!v) return [];
+    return [...new Set(String(v).split(",").map((x) => x.trim()).filter((x) => COLOR[x]))];
+  }
+  const joinClasses = (ids) => ids.join(", ");
+
   function cellValue(pid, key) {
     const c = ((state.planning || {})[pid] || {})[key];
     if (!c) return null;
@@ -147,12 +154,11 @@
         free += f.row.min;
         continue;
       }
-      // Comme dans l'Excel, un créneau peut contenir plusieurs classes séparées par des virgules
-      for (const id of String(val.v).split(",").map((s) => s.trim())) {
-        if (res[id]) {
-          res[id].week += f.row.min;
-          res[id].period += f.row.min * cal.counts[f.c];
-        }
+      // Plusieurs classes sur un même créneau : le temps est partagé à parts égales
+      const ids = classesOf(val.v).filter((id) => res[id]);
+      for (const id of ids) {
+        res[id].week += f.row.min / ids.length;
+        res[id].period += (f.row.min * cal.counts[f.c]) / ids.length;
       }
     }
     return { classes: res, free };
@@ -449,10 +455,19 @@
           const key = slotKey(d.key, row);
           const val = cellValue(currentPeriod, key);
           const v = val && val.v;
-          const color = v ? COLOR[v.split(",")[0].trim()] || "#eee" : null;
+          const ids = classesOf(v);
+          const multi = ids.length > 1;
+          const color = ids.length ? COLOR[ids[0]] : v ? "#eee" : null;
+          let style = color ? { background: color, color: textColorFor(color) } : null;
+          if (multi) {
+            const step = 100 / ids.length;
+            const stops = ids.map((id, i) => `${COLOR[id]} ${i * step}% ${(i + 1) * step}%`).join(", ");
+            style = { background: `linear-gradient(90deg, ${stops})`, color: "var(--encre)" };
+          }
           let title = `${d.label} ${row.start} – ${row.end}`;
           if (v) {
-            title += ` : ${v}`;
+            title += ` : ${multi ? ids.join(" + ") : v}`;
+            if (multi) title += `\nTemps partagé : ${String(Math.round((row.min / ids.length) * 10) / 10).replace(".", ",")} min par classe`;
             if (val.by || val.at) {
               title += "\nRempli" + (val.by ? " par " + val.by : "");
               if (val.at) title += " le " + new Date(val.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -461,15 +476,15 @@
           const td = el(
             "td",
             {
-              class: "slot" + (v ? " filled" : "") + (v === UNAVAILABLE.id ? " unavailable" : "") + (selection.has(key) ? " selected" : ""),
+              class: "slot" + (v ? " filled" : "") + (multi ? " multi" : "") + (v === UNAVAILABLE.id ? " unavailable" : "") + (selection.has(key) ? " selected" : ""),
               "data-key": key,
               "data-r": r,
               "data-c": c,
               title,
               tabindex: 0,
-              style: color ? { background: color, color: textColorFor(color) } : null,
+              style,
             },
-            v || ""
+            multi ? ids.join(" + ") : v || ""
           );
           tr.append(td);
         });
@@ -608,27 +623,23 @@
       head = `${cells.length} créneaux · ${fmtDur(minutes)} / semaine · ${days.join(", ")}`;
     }
     $("#picker-head").textContent = head;
-    const g = $("#picker-grid");
-    g.innerHTML = "";
     const current = keys.length === 1 ? (cellValue(currentPeriod, keys[0]) || {}).v : null;
-    for (const c of ALL_OPTIONS) {
-      const pc = yt.perClass[c.id];
-      g.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: "pick" + (current === c.id ? " current" : ""),
-            style: { background: c.color, color: textColorFor(c.color) },
-            onclick: () => assign(c.id),
-          },
-          el("strong", {}, c.id),
-          pc ? el("small", {}, pc.status === "over" ? "dépassé" : pc.status === "full" ? "complet" : "reste " + fmtDur(pc.remaining)) : el("small", {}, "pas de cours")
-        )
-      );
-    }
+    const currentIds = classesOf(current);
+    multiMode = currentIds.length > 1;
+    picked = new Set(multiMode ? currentIds : []);
+    pickerYear = yt;
+    pickerCurrent = current;
+    renderPickerGrid();
     picker.hidden = false;
-    const rect = td.getBoundingClientRect();
+    pickerAnchor = td;
+    placePicker();
+    const first = $("#picker-grid").querySelector("button");
+    if (first && !matchMedia("(pointer: coarse)").matches) first.focus({ preventScroll: true });
+  }
+  let pickerAnchor = null;
+  function placePicker() {
+    if (picker.hidden || !pickerAnchor) return;
+    const rect = pickerAnchor.getBoundingClientRect();
     const pw = picker.offsetWidth, ph = picker.offsetHeight;
     let left = rect.right + 8;
     if (left + pw > window.innerWidth - 8) left = rect.left - pw - 8;
@@ -638,9 +649,61 @@
     if (top < 8) top = 8;
     picker.style.left = left + "px";
     picker.style.top = top + "px";
-    const first = g.querySelector("button");
-    if (first && !matchMedia("(pointer: coarse)").matches) first.focus({ preventScroll: true });
   }
+  let multiMode = false;
+  let picked = new Set();
+  let pickerYear = null;
+  let pickerCurrent = null;
+
+  function renderPickerGrid() {
+    const g = $("#picker-grid");
+    g.innerHTML = "";
+    $("#picker-multi").checked = multiMode;
+    $("#picker-ok").hidden = !multiMode;
+    $("#picker-hint").hidden = !multiMode;
+    for (const c of ALL_OPTIONS) {
+      const pc = pickerYear.perClass[c.id];
+      const on = multiMode ? picked.has(c.id) : pickerCurrent === c.id;
+      g.append(
+        el(
+          "button",
+          {
+            type: "button",
+            class: "pick" + (on ? (multiMode ? " picked" : " current") : ""),
+            "aria-pressed": multiMode ? String(on) : null,
+            style: { background: c.color, color: textColorFor(c.color) },
+            onclick: () => {
+              if (!multiMode) return assign(c.id);
+              if (c.id === UNAVAILABLE.id) picked = new Set(picked.has(c.id) ? [] : [c.id]);
+              else {
+                picked.delete(UNAVAILABLE.id);
+                picked.has(c.id) ? picked.delete(c.id) : picked.add(c.id);
+              }
+              renderPickerGrid();
+            },
+          },
+          el("strong", {}, c.id),
+          pc ? el("small", {}, pc.status === "over" ? "dépassé" : pc.status === "full" ? "complet" : "reste " + fmtDur(pc.remaining)) : el("small", {}, "pas de cours")
+        )
+      );
+    }
+    const ok = $("#picker-ok");
+    const n = [...picked].filter((id) => id !== UNAVAILABLE.id).length;
+    ok.textContent = "Valider";
+    ok.title = n > 1 ? `${n} classes : temps partagé à parts égales` : "";
+    placePicker();
+  }
+  $("#picker-multi").addEventListener("change", (e) => {
+    multiMode = e.target.checked;
+    const ids = classesOf(pickerCurrent);
+    picked = new Set(multiMode ? ids : []);
+    renderPickerGrid();
+  });
+  $("#picker-ok").addEventListener("click", () => {
+    const ids = ALL_OPTIONS.map((c) => c.id).filter((id) => picked.has(id));
+    assign(ids.length ? joinClasses(ids) : null);
+  });
+
   function closePicker(keepSelection) {
     picker.hidden = true;
     if (!keepSelection) {
