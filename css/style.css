@@ -78,7 +78,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 18px 20px 40px; }
 .period-tab.active strong { color: var(--accent); }
 
 /* ---------- Grille ---------- */
-.planning-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+.planning-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
 .grid-wrap { overflow-x: auto; }
 .grid { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); user-select: none; min-width: 640px; }
 .grid th { background: var(--head); color: #0f3b31; font-weight: 700; padding: 8px 6px; font-size: 14px; text-align: center; }
@@ -126,7 +126,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 18px 20px 40px; }
 
 .recap { position: sticky; top: 120px; overflow-x: auto; }
 .table.compact th { white-space: normal; }
-.table td:first-child { white-space: nowrap; }
+.table tr:not(.free) td:first-child { white-space: nowrap; }
 
 /* ---------- Décompte ---------- */
 .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
