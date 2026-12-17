@@ -4,12 +4,18 @@ Site web pour remplir à plusieurs le planning hebdomadaire du locuteur d'anglai
 Il reprend le fichier Excel *Planning locuteur d'anglais 2027* :
 
 - **Planning** : les 5 périodes (P1 à P5), la grille horaire de 8 h à 15 h 30 avec récréations, pause déjeuner et mercredi après-midi sans classe. On clique sur un créneau (ou on cliquer-glisse sur plusieurs) puis on choisit la classe. Le récapitulatif de la période (par semaine, sur la période, reste à l'année, créneaux encore libres) se met à jour tout seul.
+- **Ma journée** (pensé pour l'iPad de Teva) : les classes du jour dans l'ordre, avec la séance prévue pour chacune. Teva coche « Séance faite » et peut laisser une note à l'enseignant·e. Les flèches passent au jour de classe précédent ou suivant.
+- **Séances** : chaque enseignant·e choisit sa classe et la période, colle le lien de sa programmation PDF (Google Drive, ENT…) et remplit une fiche par semaine (thème, vocabulaire, déroulé, matériel, liens). Tout est enregistré automatiquement. Dans le planning, un clic sur une classe ouvre la séance de la semaine choisie.
 - **Décompte annuel** : heures programmées par classe, reste à faire par rapport au quota, état (À compléter / Complet / Dépassement), temps conseillé par semaine (jours sans classe déduits), capacité du locuteur.
 - **Calendrier et paramètres** : quota annuel (calculé automatiquement : capacité du locuteur ÷ nombre de classes), dates des périodes, jours sans classe avec la case « Exclure ? ». Les nombres de lundis, mardis… sont recalculés automatiquement.
 - Le prénom de la personne qui a rempli un créneau s'affiche au survol.
 - Boutons **Copier la période précédente**, **Vider la période**, **Exporter en Excel** et **Imprimer**.
 
 La période 1 est déjà remplie avec les données du fichier Excel.
+
+Astuce iPad : dans Safari, bouton Partager → « Sur l'écran d'accueil ». Le site s'ouvre alors comme une application, directement sur « Ma journée ».
+
+⚠️ Le site est accessible à toute personne qui a le lien : n'y mettez aucune information personnelle sur les élèves.
 
 ## Activer le planning partagé (à faire une seule fois, ~10 minutes)
 

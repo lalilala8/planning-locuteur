@@ -37,6 +37,8 @@
     }
     return n;
   };
+  /** append() en ignorant les enfants null / false */
+  const app = (n, ...kids) => n.append(...kids.flat().filter((c) => c !== null && c !== undefined && c !== false));
   const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 
   // ---------------------------------------------------------------------------
@@ -411,6 +413,8 @@
   // Onglets
   function showView(view) {
     currentView = view;
+    if (typeof closeSeancePanel === "function") closeSeancePanel();
+    document.body.classList.toggle("vue-journee", view === "journee");
     document.querySelectorAll(".tab").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === view);
       b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false");
@@ -459,6 +463,7 @@
 
   function selectPeriod(p) {
     currentPeriod = p;
+    currentWeek = defaultWeek(p);
     closePicker();
     history.replaceState(null, "", "#planning/" + p);
     renderPlanning();
@@ -467,6 +472,7 @@
   function renderGrid() {
     const table = $("#grid");
     const cal = periodCalendar(currentPeriod);
+    const wd = weekDays();
     table.innerHTML = "";
     table.append(
       el(
@@ -477,7 +483,9 @@
           {},
           el("th", { class: "col-time" }, "Horaire"),
           el("th", { class: "col-min" }, "Min"),
-          DAYS.map((d, i) => el("th", {}, d.label, el("span", { class: "days-count" }, `(${nbJours(cal.counts[i])})`)))
+          DAYS.map((d, i) =>
+            el("th", { class: wd[i].off ? "off" : "", title: wd[i].motif || "" }, d.label, el("span", { class: "days-count" }, `(${nbJours(cal.counts[i])})`),
+              wd[i].off ? el("span", { class: "jour-off" }, wd[i].off) : null))
         )
       )
     );
@@ -518,7 +526,7 @@
           const td = el(
             "td",
             {
-              class: "slot" + (v ? " filled" : "") + (multi ? " multi" : "") + (v === UNAVAILABLE.id ? " unavailable" : "") + (selection.has(key) ? " selected" : ""),
+              class: "slot" + (v ? " filled" : "") + (multi ? " multi" : "") + (v === UNAVAILABLE.id ? " unavailable" : "") + (selection.has(key) ? " selected" : "") + (wd[c].off ? " off" : ""),
               "data-key": key,
               "data-r": r,
               "data-c": c,
@@ -580,6 +588,7 @@
 
   function renderPlanning() {
     renderPeriodTabs();
+    renderWeekSel();
     renderGrid();
     renderRecap();
   }
@@ -630,7 +639,7 @@
   document.addEventListener("pointerup", (e) => {
     if (dragging) {
       dragging = false;
-      if (selection.size) openPicker(lastSelectedCell(e));
+      if (selection.size) openCell(lastSelectedCell(e));
     }
   });
   // Écrans tactiles : un appui = un créneau
@@ -641,7 +650,7 @@
     anchor = p;
     selection = new Set([p.key]);
     paintSelection();
-    openPicker(td);
+    openCell(td);
   });
   grid.addEventListener("keydown", (e) => {
     const td = e.target.closest("td.slot");
@@ -651,7 +660,7 @@
     anchor = p;
     selection = new Set([p.key]);
     paintSelection();
-    openPicker(td);
+    openCell(td);
   });
 
   function lastSelectedCell(e) {
@@ -1081,6 +1090,526 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Semaines, séances et suivi (onglets « Séances » et « Ma journée »)
+  // ---------------------------------------------------------------------------
+  const LS_CLASSE = "planning-locuteur:classe";
+  const WEEK_MS = 7 * DAY_MS;
+  const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  const SEANCE_FIELDS = ["theme", "vocab", "deroule", "materiel", "liens"];
+  // Une clé Firebase ne peut pas contenir « / » (CM1/CM2)
+  const classKey = (id) => String(id).replace(/[\/.#$\[\]]/g, "-");
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  function todayIso() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  /** « lundi 1er mars » (année en option) */
+  function fmtJour(t, withYear) {
+    const d = new Date(t);
+    const n = d.getUTCDate();
+    return JOURS[d.getUTCDay()] + " " + (n === 1 ? "1er" : n) + " " + MOIS[d.getUTCMonth()] + (withYear ? " " + d.getUTCFullYear() : "");
+  }
+  const fmtCourt = (t) => { const d = new Date(t); return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0"); };
+
+  /** Semaines d'une période : [{ n, mon, fri }] (timestamps UTC) */
+  function weeksOf(pid) {
+    const p = settings().periods[pid];
+    const start = parseDate(p.start), end = parseDate(p.end);
+    if (start === null || end === null || end < start) return [];
+    const mon0 = start - ((new Date(start).getUTCDay() + 6) % 7) * DAY_MS;
+    const out = [];
+    for (let t = mon0, n = 1; t <= end; t += WEEK_MS, n++) out.push({ n, mon: t, fri: t + 4 * DAY_MS });
+    return out;
+  }
+  /** Période et semaine d'une date « AAAA-MM-JJ » */
+  function weekOfDate(iso) {
+    const t = parseDate(iso);
+    if (t === null) return null;
+    const s = settings();
+    for (const pid of PERIOD_IDS) {
+      const start = parseDate(s.periods[pid].start), end = parseDate(s.periods[pid].end);
+      if (start === null || end === null || t < start || t > end) continue;
+      const mon0 = start - ((new Date(start).getUTCDay() + 6) % 7) * DAY_MS;
+      return { pid, n: Math.floor((t - mon0) / WEEK_MS) + 1 };
+    }
+    return null;
+  }
+  function defaultWeek(pid) {
+    const w = weekOfDate(todayIso());
+    return w && w.pid === pid ? w.n : 1;
+  }
+  /** Motif d'un jour sans classe (ou null) */
+  function dayOff(iso) {
+    for (const h of Object.values(settings().holidays)) if (h && h.exclude && h.date === iso) return h.label || "Pas de classe";
+    return null;
+  }
+  function inPeriod(iso, pid) {
+    const p = settings().periods[pid], t = parseDate(iso);
+    return t !== null && t >= parseDate(p.start) && t <= parseDate(p.end);
+  }
+
+  function seanceOf(clsId, pid, n) {
+    return (((state.seances || {})[classKey(clsId)] || {})[pid] || {})["w" + n] || null;
+  }
+  const liensOf = (s) => Object.values((s && s.liens) || {}).filter((l) => l && (l.u || l.t));
+  const seanceFilled = (s) => !!(s && (s.theme || s.vocab || s.deroule || s.materiel || liensOf(s).length));
+  const progOf = (clsId, pid) => ((state.progs || {})[classKey(clsId)] || {})[pid] || "";
+
+  function safeUrl(u) {
+    u = String(u || "").trim();
+    if (!u) return "";
+    if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+    try {
+      const x = new URL(u);
+      return x.protocol === "http:" || x.protocol === "https:" ? x.href : "";
+    } catch (e) {
+      return "";
+    }
+  }
+  function lienEl(label, url, extraClass) {
+    const href = safeUrl(url);
+    if (!href) return null;
+    return el("a", { class: "lien" + (extraClass ? " " + extraClass : ""), href, target: "_blank", rel: "noopener" }, label);
+  }
+  function lienLabel(l) {
+    if (l.t) return l.t;
+    try { return new URL(safeUrl(l.u)).hostname.replace(/^www\./, ""); } catch (e) { return "Lien"; }
+  }
+  function progButtons(ids, pid, cls) {
+    const out = [];
+    for (const id of ids) {
+      const a = lienEl(`📎 Programmation P${pid.slice(1)}` + (ids.length > 1 ? ` · ${id}` : "") + " (PDF)", progOf(id, pid), cls || "btn-lien");
+      if (a) out.push(a);
+    }
+    return out;
+  }
+  function bandStyle(ids) {
+    if (ids.length <= 1) return { background: COLOR[ids[0]] || "#eee" };
+    const step = 100 / ids.length;
+    return { background: `linear-gradient(90deg, ${ids.map((id, i) => `${COLOR[id]} ${i * step}% ${(i + 1) * step}%`).join(", ")})` };
+  }
+
+  /** Contenu d'une fiche de séance (lecture) */
+  function seanceView(clsId, pid, n) {
+    const s = seanceOf(clsId, pid, n);
+    const wrap = el("div", { class: "seance" });
+    if (!seanceFilled(s)) {
+      app(wrap, 
+        el("p", { class: "seance-vide" }, `La séance de la semaine ${n} n'est pas encore remplie pour ${clsId}.`),
+        el("button", { class: "btn small", type: "button", onclick: () => goSeances(clsId, pid, n) }, "Remplir la séance")
+      );
+      return wrap;
+    }
+    const bloc = (titre, ...contenu) => app(wrap, el("div", { class: "bloc" }, el("h4", {}, titre), ...contenu));
+    if (s.theme) bloc("Thème / objectif", el("p", { class: "theme" }, s.theme));
+    if (s.vocab) bloc("Vocabulaire", el("div", { class: "voc" }, s.vocab.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => el("span", {}, x))));
+    if (s.deroule) bloc("Déroulé", el("ol", {}, s.deroule.split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean).map((x) => el("li", {}, x))));
+    if (s.materiel) bloc("Matériel", el("p", {}, s.materiel));
+    const liens = liensOf(s).map((l) => lienEl("🔗 " + lienLabel(l), l.u)).filter(Boolean);
+    if (liens.length) bloc("Liens", el("div", { class: "liens" }, liens));
+    return wrap;
+  }
+
+  function goSeances(clsId, pid, n) {
+    seClasse = clsId;
+    localStorage.setItem(LS_CLASSE, clsId);
+    sePeriod = pid;
+    seOpen = new Set([n]);
+    seScrollTo = n;
+    closeSeancePanel();
+    showView("seances");
+  }
+
+  /** Re-rendu différé quand on tape dans un champ (évite de perdre la saisie) */
+  const dirtyViews = new Set();
+  function isTyping(view) {
+    const a = document.activeElement;
+    return view.contains(a) && a.matches("input[type=text], input[type=url], input:not([type]), textarea");
+  }
+  function guardRender(viewId, fn) {
+    const view = $("#" + viewId);
+    if (isTyping(view)) return dirtyViews.add(viewId);
+    dirtyViews.delete(viewId);
+    fn();
+  }
+  ["view-seances", "view-journee"].forEach((id) =>
+    $("#" + id).addEventListener("focusout", () =>
+      setTimeout(() => {
+        if (dirtyViews.has(id) && !isTyping($("#" + id))) renderAll();
+      }, 0)
+    )
+  );
+
+  // --- Planning : choix de la semaine et panneau de séance --------------------
+  let currentWeek = 1;
+  function renderWeekSel() {
+    const box = $("#week-sel");
+    box.innerHTML = "";
+    const weeks = weeksOf(currentPeriod);
+    if (!weeks.length) return;
+    currentWeek = Math.min(Math.max(1, currentWeek), weeks.length);
+    const w = weeks[currentWeek - 1];
+    const today = weekOfDate(todayIso());
+    app(box, 
+      el("button", { class: "ws-arr", type: "button", "aria-label": "Semaine précédente", disabled: currentWeek <= 1, onclick: () => { currentWeek--; renderPlanning(); } }, "‹"),
+      el("div", { class: "ws-lbl" }, el("b", {}, `Semaine ${currentWeek}`), el("span", {}, ` du ${fmtJour(w.mon)} au ${fmtJour(w.fri, true)}`)),
+      el("button", { class: "ws-arr", type: "button", "aria-label": "Semaine suivante", disabled: currentWeek >= weeks.length, onclick: () => { currentWeek++; renderPlanning(); } }, "›"),
+      today ? el("button", { class: "btn small", type: "button", onclick: () => { currentPeriod = today.pid; currentWeek = today.n; showView("planning"); } }, "Cette semaine") : null,
+      el("span", { class: "ws-info" }, `Période ${currentPeriod.slice(1)} · semaines 1 à ${weeks.length}`)
+    );
+  }
+  /** Jours de la semaine choisie : { iso, off } pour chaque jour du lundi au vendredi */
+  function weekDays() {
+    const w = weeksOf(currentPeriod)[currentWeek - 1];
+    return DAYS.map((d, i) => {
+      if (!w) return { iso: null, off: null };
+      const iso = isoOf(w.mon + i * DAY_MS);
+      const off = !inPeriod(iso, currentPeriod) ? "hors période" : dayOff(iso) ? "sans élèves" : null;
+      return { iso, off, motif: dayOff(iso) };
+    });
+  }
+
+  /** Bloc continu d'une même valeur autour d'un créneau (ex. 08:00 – 08:45) */
+  function blockAround(r, c, v) {
+    const same = (i) => { const row = GRID[i]; return row && row.min && !(row.closed || []).includes(DAYS[c].key) && (cellValue(currentPeriod, slotKey(DAYS[c].key, row)) || {}).v === v; };
+    let r0 = r, r1 = r;
+    while (same(r0 - 1)) r0--;
+    while (same(r1 + 1)) r1++;
+    return { start: GRID[r0].start, end: GRID[r1].end };
+  }
+
+  let spCell = null;
+  function openSeancePanel(td) {
+    const p = posOf(td);
+    const v = (cellValue(currentPeriod, p.key) || {}).v;
+    const ids = classesOf(v).filter((id) => id !== UNAVAILABLE.id);
+    if (!ids.length) return openPicker(td);
+    closePicker(true);
+    spCell = td;
+    const day = weekDays()[p.c];
+    const b = blockAround(p.r, p.c, v);
+    const box = $("#sp-contenu");
+    box.innerHTML = "";
+    app(box, 
+      el("div", { class: "sp-bandeau", style: bandStyle(ids) },
+        el("div", { class: "sp-classe" }, ids.join(" + ")),
+        el("div", { class: "sp-quand" }, `${day.iso ? cap(fmtJour(parseDate(day.iso))) : DAYS[p.c].label} · ${b.start} – ${b.end} · Semaine ${currentWeek}`),
+        el("button", { class: "sp-x", type: "button", "aria-label": "Fermer", onclick: closeSeancePanel }, "✕"))
+    );
+    const corps = el("div", { class: "sp-corps" });
+    if (day.off) app(corps, el("p", { class: "sp-off" }, `Pas de classe ce jour-là${day.motif ? " : " + day.motif : " (" + day.off + ")"}.`));
+    for (const id of ids) {
+      if (ids.length > 1) app(corps, el("h3", { class: "sp-sous", style: { borderColor: COLOR[id] } }, id));
+      app(corps, seanceView(id, currentPeriod, currentWeek));
+    }
+    if (day.iso) {
+      const su = suiviOf(day.iso, v, b.start);
+      if (su && (su.fait || su.note)) app(corps, el("p", { class: "sp-suivi" }, (su.fait ? "✓ Séance faite" : "Note") + (su.note ? " : « " + su.note + " »" : "") + (su.by ? " — " + su.by : "")));
+    }
+    app(box, corps);
+    app(box, 
+      el("div", { class: "sp-pied" },
+        progButtons(ids, currentPeriod),
+        el("button", { class: "btn small", type: "button", onclick: () => goSeances(ids[0], currentPeriod, currentWeek) }, "Modifier la séance"),
+        el("button", { class: "btn small ghost", type: "button", onclick: () => { const cell = spCell; closeSeancePanel(); openPicker(cell); } }, "Changer la classe"))
+    );
+    $("#seance-panel").hidden = false;
+    $("#sp-fond").hidden = false;
+    $("#seance-panel").scrollTop = 0;
+  }
+  function closeSeancePanel() {
+    if ($("#seance-panel").hidden) return;
+    $("#seance-panel").hidden = true;
+    $("#sp-fond").hidden = true;
+    spCell = null;
+    selection = new Set();
+    paintSelection();
+  }
+  $("#sp-fond").addEventListener("click", closeSeancePanel);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSeancePanel(); });
+
+  /** Ouvre la séance si l'on touche une seule classe déjà placée, sinon le choix de classe */
+  function openCell(td) {
+    if (selection.size === 1 && td) {
+      const v = (cellValue(currentPeriod, td.dataset.key) || {}).v;
+      if (classesOf(v).some((id) => id !== UNAVAILABLE.id)) return openSeancePanel(td);
+    }
+    openPicker(td);
+  }
+
+  // --- Suivi « Séance faite » + note ------------------------------------------
+  const suiviKey = (v, start) => classKey(classesOf(v).join("+")) + "-" + start.replace(":", "");
+  const suiviOf = (iso, v, start) => ((state.suivi || {})[iso] || {})[suiviKey(v, start)] || null;
+  function writeSuivi(iso, v, start, patch) {
+    const base = `suivi/${iso}/${suiviKey(v, start)}`;
+    const updates = {};
+    for (const [k, val] of Object.entries(patch)) updates[`${base}/${k}`] = val === "" || val === false ? null : val;
+    updates[`${base}/by`] = myName() || "Teva";
+    updates[`${base}/at`] = Date.now();
+    write(updates);
+  }
+
+  // --- Ma journée ---------------------------------------------------------------
+  let mjDate = null;
+  let mjSel = null;
+  const isClassDay = (iso) => { const t = parseDate(iso), dow = new Date(t).getUTCDay(); return dow >= 1 && dow <= 5 && !!weekOfDate(iso); };
+  function stepClassDay(iso, dir) {
+    let t = parseDate(iso);
+    for (let i = 0; i < 400; i++) {
+      t += dir * DAY_MS;
+      if (isClassDay(isoOf(t))) return isoOf(t);
+    }
+    return iso;
+  }
+  function defaultJourneeDate() {
+    const t = todayIso();
+    if (isClassDay(t)) return t;
+    const next = stepClassDay(t, 1);
+    return next !== t ? next : t;
+  }
+
+  /** Classes de la journée, dans l'ordre, avec les pauses */
+  function journeeBlocks(iso) {
+    const w = weekOfDate(iso);
+    if (!w) return [];
+    const c = new Date(parseDate(iso)).getUTCDay() - 1;
+    if (c < 0 || c > 4) return [];
+    const out = [];
+    let cur = null;
+    for (const row of GRID) {
+      if (row.pause) { cur = null; out.push({ pause: row.pause, start: row.start, end: row.end }); continue; }
+      if ((row.closed || []).includes(DAYS[c].key)) { cur = null; continue; }
+      const v = (cellValue(w.pid, slotKey(DAYS[c].key, row)) || {}).v;
+      const ids = classesOf(v).filter((id) => id !== UNAVAILABLE.id);
+      if (!ids.length) { cur = null; continue; }
+      if (cur && cur.v === v) { cur.end = row.end; cur.min += row.min; continue; }
+      cur = { v, ids, start: row.start, end: row.end, min: row.min };
+      out.push(cur);
+    }
+    // Pauses seulement entre deux classes
+    const clean = [];
+    out.forEach((b, i) => {
+      if (!b.pause) return clean.push(b);
+      const before = out.slice(0, i).some((x) => !x.pause), after = out.slice(i + 1).some((x) => !x.pause);
+      if (before && after && !(clean.length && clean[clean.length - 1].pause)) clean.push(b);
+    });
+    return clean;
+  }
+
+  function renderJournee() {
+    if (!mjDate) mjDate = defaultJourneeDate();
+    const t = parseDate(mjDate);
+    const w = weekOfDate(mjDate);
+    $("#mj-date").textContent = cap(fmtJour(t));
+    $("#mj-sem").textContent = w ? `Période ${w.pid.slice(1)} · semaine ${w.n}` : "Hors période de classe";
+    $("#mj-today").hidden = mjDate === todayIso() || !isClassDay(todayIso());
+    const liste = $("#mj-liste"), fiche = $("#mj-fiche");
+    liste.innerHTML = "";
+    fiche.innerHTML = "";
+    const off = dayOff(mjDate);
+    const blocks = off ? [] : journeeBlocks(mjDate);
+    const seances = blocks.filter((b) => !b.pause);
+    const faites = seances.filter((b) => (suiviOf(mjDate, b.v, b.start) || {}).fait).length;
+    $("#mj-resume").textContent = off
+      ? `Pas de classe : ${off}.`
+      : !w ? "Vacances : pas de classe ce jour-là."
+      : seances.length ? `Bonjour Teva ! ${seances.length} séance${seances.length > 1 ? "s" : ""} · ${faites} faite${faites > 1 ? "s" : ""}`
+      : "Aucune classe prévue ce jour-là.";
+    if (!seances.length) {
+      app(liste, el("div", { class: "mj-vide card" }, off ? `🌴 ${off}` : !w ? "🌴 Vacances" : "Aucune classe n'est placée ce jour-là dans le planning."));
+      return;
+    }
+    if (!mjSel || !seances.some((b) => b.start === mjSel)) {
+      const first = seances.find((b) => !(suiviOf(mjDate, b.v, b.start) || {}).fait) || seances[0];
+      mjSel = first.start;
+    }
+    const wide = matchMedia("(min-width: 900px)").matches;
+    fiche.hidden = !wide;
+    for (const b of blocks) {
+      if (b.pause) { app(liste, el("div", { class: "mj-pause" }, `${b.pause} · ${b.start} – ${b.end}`)); continue; }
+      const su = suiviOf(mjDate, b.v, b.start) || {};
+      const themes = b.ids.map((id) => (seanceOf(id, w.pid, w.n) || {}).theme).filter(Boolean);
+      const on = b.start === mjSel;
+      app(liste, 
+        el("button", { class: "mj-item" + (on ? " on" : "") + (su.fait ? " fait" : ""), type: "button", "aria-expanded": String(on), onclick: () => { mjSel = b.start; renderJournee(); } },
+          el("span", { class: "mj-cl", style: bandStyle(b.ids) }, b.ids.join(" + ")),
+          el("span", { class: "mj-tx" }, el("b", {}, themes.join(" · ") || "Séance à remplir"), el("small", {}, `${b.start} – ${b.end} · ${fmtDur(b.min)}`)),
+          su.fait ? el("span", { class: "mj-ok", "aria-label": "Séance faite" }, "✓") : el("span", { class: "mj-chev" }, wide ? "›" : on ? "▴" : "▾"))
+      );
+      if (on && !wide) app(liste, journeeFiche(b, w, true));
+    }
+    if (wide) app(fiche, journeeFiche(seances.find((b) => b.start === mjSel), w, false));
+  }
+
+  function journeeFiche(b, w, inline) {
+    const su = suiviOf(mjDate, b.v, b.start) || {};
+    const themes = b.ids.map((id) => (seanceOf(id, w.pid, w.n) || {}).theme).filter(Boolean);
+    const box = el("div", { class: "mj-carte" + (inline ? " inline" : "") });
+    if (!inline)
+      app(box, el("div", { class: "mj-bandeau", style: bandStyle(b.ids) }, el("span", { class: "mj-gros" }, b.ids.join(" + ")), el("span", {}, `${b.start} – ${b.end}` + (themes.length ? " · " : ""), themes.length ? el("b", {}, themes.join(" · ")) : null)));
+    const corps = el("div", { class: "mj-corps" });
+    for (const id of b.ids) {
+      if (b.ids.length > 1) app(corps, el("h3", { class: "sp-sous", style: { borderColor: COLOR[id] } }, id));
+      app(corps, seanceView(id, w.pid, w.n));
+    }
+    app(box, corps);
+    const note = el("textarea", { class: "mj-note", rows: 1, placeholder: "Note pour l'enseignant·e (facultatif)…", "aria-label": "Note pour l'enseignant" });
+    note.value = su.note || "";
+    note.addEventListener("change", () => writeSuivi(mjDate, b.v, b.start, { note: note.value.trim() }));
+    app(box, 
+      el("div", { class: "mj-pied" },
+        el("button", { class: "mj-fait" + (su.fait ? " on" : ""), type: "button", "aria-pressed": String(!!su.fait), onclick: () => writeSuivi(mjDate, b.v, b.start, { fait: !su.fait }) },
+          el("span", { class: "mj-box" }, su.fait ? "✓" : ""), "Séance faite"),
+        note,
+        progButtons(b.ids, w.pid, "btn-lien gros"))
+    );
+    return box;
+  }
+  $("#mj-prev").addEventListener("click", () => { mjDate = stepClassDay(mjDate, -1); mjSel = null; renderJournee(); });
+  $("#mj-next").addEventListener("click", () => { mjDate = stepClassDay(mjDate, 1); mjSel = null; renderJournee(); });
+  $("#mj-today").addEventListener("click", () => { mjDate = todayIso(); mjSel = null; renderJournee(); });
+  let mjWide = matchMedia("(min-width: 900px)").matches;
+  window.addEventListener("resize", () => {
+    const w = matchMedia("(min-width: 900px)").matches;
+    if (w !== mjWide && currentView === "journee") { mjWide = w; renderJournee(); }
+    mjWide = w;
+  });
+
+  // --- Onglet Séances -------------------------------------------------------------
+  let seClasse = CLASSES.some((c) => c.id === localStorage.getItem(LS_CLASSE)) ? localStorage.getItem(LS_CLASSE) : CLASSES[0].id;
+  let sePeriod = null;
+  let seOpen = null;
+  let seScrollTo = null;
+
+  function renderSeances() {
+    if (!sePeriod) sePeriod = (weekOfDate(todayIso()) || { pid: currentPeriod }).pid;
+    const weeks = weeksOf(sePeriod);
+    if (!seOpen) {
+      const w = weekOfDate(todayIso());
+      const firstEmpty = weeks.find((x) => !seanceFilled(seanceOf(seClasse, sePeriod, x.n)));
+      seOpen = new Set([w && w.pid === sePeriod ? w.n : firstEmpty ? firstEmpty.n : 1]);
+    }
+    const chips = $("#se-classes");
+    chips.innerHTML = "";
+    for (const c of CLASSES)
+      app(chips, el("button", { class: "se-chip" + (c.id === seClasse ? " on" : ""), type: "button", "aria-pressed": String(c.id === seClasse), style: { background: c.color, color: textColorFor(c.color) },
+        onclick: () => { seClasse = c.id; localStorage.setItem(LS_CLASSE, c.id); seOpen = null; renderSeances(); } }, c.id));
+    const per = $("#se-periodes");
+    per.innerHTML = "";
+    for (const p of PERIOD_IDS)
+      app(per, el("button", { class: "se-per" + (p === sePeriod ? " on" : ""), type: "button", onclick: () => { sePeriod = p; seOpen = null; renderSeances(); } }, "Période " + p.slice(1)));
+
+    // Programmation (lien vers le PDF)
+    const prog = $("#se-prog");
+    prog.innerHTML = "";
+    const url = progOf(seClasse, sePeriod);
+    const input = el("input", { type: "url", placeholder: "Collez ici le lien de partage du PDF (Google Drive, ENT…)", "aria-label": "Lien vers la programmation PDF" });
+    input.value = url;
+    input.addEventListener("change", () => {
+      const u = safeUrl(input.value);
+      if (input.value.trim() && !u) return toast("Ce lien n'est pas valide.");
+      write({ [`progs/${classKey(seClasse)}/${sePeriod}`]: u || null });
+      if (u) toast("Lien de la programmation enregistré.");
+    });
+    app(prog, el("span", { class: "se-prog-lbl" }, "📎 ", el("b", {}, `Programmation de la période ${sePeriod.slice(1)} (PDF)`)), input, url ? lienEl("Ouvrir", url, "btn small") : null);
+
+    const list = $("#se-semaines");
+    list.innerHTML = "";
+    const today = weekOfDate(todayIso());
+    for (const wk of weeks) {
+      const s = seanceOf(seClasse, sePeriod, wk.n);
+      const filled = seanceFilled(s);
+      const open = seOpen.has(wk.n);
+      const isNow = today && today.pid === sePeriod && today.n === wk.n;
+      const card = el("div", { class: "se-sem" + (open ? " open" : ""), id: "se-w" + wk.n });
+      app(card, 
+        el("button", { class: "se-sem-h", type: "button", "aria-expanded": String(open), onclick: () => { open ? seOpen.delete(wk.n) : seOpen.add(wk.n); renderSeances(); } },
+          el("b", {}, "Semaine " + wk.n),
+          el("span", { class: "se-dates" }, `${fmtCourt(wk.mon)} → ${fmtCourt(wk.fri)}`),
+          isNow ? el("span", { class: "etat now" }, "Cette semaine") : null,
+          el("span", { class: "se-resume" }, (s && s.theme) || ""),
+          el("span", { class: "etat " + (filled ? "ok" : "ko") }, filled ? "Remplie" : "À remplir"),
+          el("span", { class: "se-chev" }, open ? "▴" : "▾"))
+      );
+      if (open) app(card, seanceForm(wk, s));
+      app(list, card);
+    }
+    if (seScrollTo) {
+      const target = $("#se-w" + seScrollTo);
+      seScrollTo = null;
+      if (target) setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    }
+  }
+
+  function seanceForm(wk, s) {
+    s = s || {};
+    const base = `seances/${classKey(seClasse)}/${sePeriod}/w${wk.n}`;
+    const save = (field, value) => write({ [`${base}/${field}`]: value === "" || (Array.isArray(value) && !value.length) ? null : value, [`${base}/by`]: myName() || "Anonyme", [`${base}/at`]: Date.now() });
+    const champ = (field, label, opts = {}) => {
+      const input = opts.multi
+        ? el("textarea", { rows: Math.max(opts.rows || 4, String(s[field] || "").split("\n").length + 1), placeholder: opts.ph || "" })
+        : el("input", { type: "text", placeholder: opts.ph || "" });
+      input.value = s[field] || "";
+      input.addEventListener("change", () => save(field, input.value.trim()));
+      return el("label", { class: "se-f" + (opts.wide ? " wide" : "") }, el("span", {}, label), input);
+    };
+    const body = el("div", { class: "se-sem-b" });
+    app(body, 
+      champ("theme", "Thème / objectif", { ph: "Ex. : Colours · nommer 6 couleurs" }),
+      champ("vocab", "Vocabulaire / structures", { ph: "Séparez par des virgules : red, blue, What colour is it?" }),
+      champ("deroule", "Déroulé de la séance", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
+      champ("materiel", "Matériel", { ph: "Ex. : flashcards, enceinte, fiche coloriage" })
+    );
+    // Liens
+    const liens = el("div", { class: "se-liens" });
+    const saveLiens = () => {
+      const rows = [...liens.querySelectorAll(".se-lien")].map((r) => ({ t: r.querySelector(".t").value.trim(), u: safeUrl(r.querySelector(".u").value) })).filter((l) => l.u);
+      save("liens", rows);
+    };
+    const addRow = (l = {}) => {
+      const t = el("input", { type: "text", class: "t", placeholder: "Titre (ex. : chanson)" });
+      const u = el("input", { type: "url", class: "u", placeholder: "Lien https://…" });
+      t.value = l.t || "";
+      u.value = l.u || "";
+      t.addEventListener("change", saveLiens);
+      u.addEventListener("change", saveLiens);
+      const row = el("div", { class: "se-lien" }, t, u, el("button", { class: "se-suppr", type: "button", "aria-label": "Retirer ce lien", onclick: () => { row.remove(); saveLiens(); } }, "✕"));
+      liens.insertBefore(row, addBtn);
+      return row;
+    };
+    const addBtn = el("button", { class: "se-ajout", type: "button", onclick: () => addRow().querySelector(".t").focus() }, "+ Ajouter un lien");
+    app(liens, addBtn);
+    liensOf(s).forEach((l) => addRow(l));
+    app(body, el("div", { class: "se-f" }, el("span", {}, "Liens (vidéo, chanson, document…)"), liens));
+
+    const pied = el("div", { class: "se-sem-pied" });
+    if (wk.n > 1)
+      app(pied, el("button", { class: "btn small", type: "button", onclick: () => {
+        const prev = seanceOf(seClasse, sePeriod, wk.n - 1);
+        if (!seanceFilled(prev)) return toast(`La semaine ${wk.n - 1} est vide.`);
+        if (seanceFilled(s) && !confirm(`Remplacer la fiche de la semaine ${wk.n} par celle de la semaine ${wk.n - 1} ?`)) return;
+        const updates = {};
+        for (const f of SEANCE_FIELDS) updates[`${base}/${f}`] = prev[f] || null;
+        updates[`${base}/by`] = myName() || "Anonyme";
+        updates[`${base}/at`] = Date.now();
+        write(updates);
+        toast(`Semaine ${wk.n - 1} dupliquée.`);
+      } }, "Dupliquer la semaine précédente"));
+    app(pied, el("span", { class: "se-info" }, s.at ? `Enregistré automatiquement${s.by ? " · par " + s.by : ""}, le ${new Date(s.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}` : "Enregistré automatiquement dès que vous quittez un champ."));
+    app(body, pied);
+    return body;
+  }
+
+  // Sur iPad (pas de survol), toucher une jauge ou un chiffre clé affiche son détail
+  document.addEventListener("click", (e) => {
+    if (!matchMedia("(hover: none)").matches) return;
+    const t = e.target.closest("#recap .mini-jauge, #kpis .kpi, #grid th.off");
+    if (t && t.title) toast(t.title);
+  });
+
+  // ---------------------------------------------------------------------------
   // Rendu global et démarrage
   // ---------------------------------------------------------------------------
   function renderAll() {
@@ -1088,12 +1617,16 @@
     if (currentView === "planning") renderPlanning();
     else if (currentView === "decompte") renderDecompte();
     else if (currentView === "calendrier") renderSettings();
+    else if (currentView === "journee") guardRender("view-journee", renderJournee);
+    else if (currentView === "seances") guardRender("view-seances", renderSeances);
   }
 
   function init() {
     const [view, period] = location.hash.replace("#", "").split("/");
-    if (["planning", "decompte", "calendrier"].includes(view)) currentView = view;
+    if (["planning", "journee", "seances", "decompte", "calendrier"].includes(view)) currentView = view;
     if (PERIOD_IDS.includes(period)) currentPeriod = period;
+    else if (weekOfDate(todayIso())) currentPeriod = weekOfDate(todayIso()).pid;
+    currentWeek = defaultWeek(currentPeriod);
     showView(currentView);
     updateWho();
     if (REMOTE) startRemote();

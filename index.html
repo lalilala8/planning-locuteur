@@ -5,13 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Planning – Locuteur d'anglais 2027</title>
   <link rel="icon" href="img/teva-tete.webp" type="image/webp">
-  <link rel="stylesheet" href="css/coco.css?v=202612172227">
-  <link rel="stylesheet" href="css/style.css?v=202612172227">
+  <!-- iPad / iPhone : icône et ouverture en plein écran depuis l'écran d'accueil -->
+  <link rel="apple-touch-icon" href="img/icone-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Teva">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#0f8e9f">
+  <link rel="stylesheet" href="css/coco.css?v=202612172252">
+  <link rel="stylesheet" href="css/style.css?v=202612172252">
 </head>
 <body class="coco-page">
   <header class="barre">
     <nav class="coco-onglets" role="tablist" aria-label="Menu">
       <button class="tab coco-onglet" data-view="planning" role="tab" type="button"><img class="onglet-av rond" src="img/teva-tete.webp" alt=""><span>Planning</span></button>
+      <button class="tab coco-onglet" data-view="journee" role="tab" type="button"><span>Ma journée</span></button>
+      <button class="tab coco-onglet" data-view="seances" role="tab" type="button"><span>Séances</span></button>
       <button class="tab coco-onglet" data-view="decompte" role="tab" type="button"><span>Décompte<span class="long"> annuel</span></span></button>
       <button class="tab coco-onglet" data-view="calendrier" role="tab" type="button"><span>Calendrier</span></button>
     </nav>
@@ -45,16 +55,48 @@
         <button class="btn" id="btn-print" type="button">Imprimer</button>
       </div>
 
+      <div class="week-sel" id="week-sel"></div>
+
       <div class="planning-layout">
         <div class="grid-wrap">
           <table class="grid" id="grid"></table>
-          <p class="hint small">Cliquez sur un créneau pour choisir une classe, ou cochez « Plusieurs classes » pour en mettre plusieurs (le temps est alors partagé à parts égales). Pour remplir plusieurs créneaux d'un coup, cliquez-glissez sur la grille (ou Maj + clic). « (x j) » = jours de classe réels de la période, jours fériés déduits.</p>
+          <p class="hint small">Cliquez sur une classe pour voir sa séance de la semaine (bouton « Changer la classe » pour modifier le planning). Cliquez sur un créneau vide pour choisir une classe, ou cochez « Plusieurs classes » pour en mettre plusieurs (le temps est alors partagé à parts égales). Pour remplir plusieurs créneaux d'un coup, cliquez-glissez sur la grille (ou Maj + clic). Le nombre de jours sous chaque jour = jours de classe réels de la période, jours sans classe déduits.</p>
         </div>
         <aside class="recap card">
           <h2>Récapitulatif de la période</h2>
           <table class="table compact" id="recap"></table>
         </aside>
       </div>
+    </section>
+
+    <!-- MA JOURNÉE (pensée pour l'iPad de Teva) -->
+    <section id="view-journee" class="view" hidden>
+      <div class="mj-top">
+        <div class="mj-titre">
+          <div class="mj-av"><img src="img/teva-detoure.webp" alt=""></div>
+          <div><h2>Ma journée</h2><p id="mj-resume"></p></div>
+        </div>
+        <div class="mj-jour">
+          <button class="mj-arr" id="mj-prev" type="button" aria-label="Jour de classe précédent">‹</button>
+          <div class="mj-date"><b id="mj-date"></b><small id="mj-sem"></small></div>
+          <button class="mj-arr" id="mj-next" type="button" aria-label="Jour de classe suivant">›</button>
+        </div>
+        <button class="btn" id="mj-today" type="button">Aujourd'hui</button>
+      </div>
+      <div class="mj-cols">
+        <div class="mj-liste" id="mj-liste"></div>
+        <div class="mj-fiche" id="mj-fiche"></div>
+      </div>
+    </section>
+
+    <!-- SÉANCES (remplies par chaque enseignant) -->
+    <section id="view-seances" class="view" hidden>
+      <h2 class="section-title">Séances de la classe</h2>
+      <p class="hint">Choisissez votre classe et la période, puis remplissez une fiche par semaine. Teva la retrouve en touchant la classe dans le planning et dans « Ma journée ». Tout est enregistré automatiquement.</p>
+      <div class="se-classes" id="se-classes"></div>
+      <div class="se-periodes" id="se-periodes"></div>
+      <div class="se-prog" id="se-prog"></div>
+      <div class="se-semaines" id="se-semaines"></div>
     </section>
 
     <!-- DÉCOMPTE -->
@@ -89,6 +131,12 @@
       </div>
     </section>
   </main>
+
+  <!-- Séance d'une classe (clic sur une classe dans le planning) -->
+  <div class="sp-fond" id="sp-fond" hidden></div>
+  <aside class="seance-panel" id="seance-panel" hidden role="dialog" aria-label="Séance de la classe">
+    <div class="sp-contenu" id="sp-contenu"></div>
+  </aside>
 
   <!-- Choix de classe -->
   <div id="picker" class="picker" hidden role="dialog" aria-label="Choisir une classe">
@@ -131,8 +179,8 @@
 
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <script src="js/config.js?v=202612172227"></script>
-  <script src="js/data.js?v=202612172227"></script>
-  <script src="js/app.js?v=202612172227"></script>
+  <script src="js/config.js?v=202612172252"></script>
+  <script src="js/data.js?v=202612172252"></script>
+  <script src="js/app.js?v=202612172252"></script>
 </body>
 </html>
