@@ -135,6 +135,15 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .muted { color: var(--encre-douce); }
 #holidays { margin-bottom: 14px; }
 .card:has(> #decompte), .card:has(> #periods), .card:has(> #holidays) { overflow-x: auto; }
+/* Tableau des périodes : colonnes des jours de même largeur, tout centré */
+#periods { table-layout: fixed; min-width: 860px; }
+#periods th, #periods td { text-align: center; }
+#periods th:nth-child(1) { width: 8%; }
+#periods th:nth-child(2), #periods th:nth-child(3) { width: 16%; }
+#periods th:nth-child(n+4):nth-child(-n+8) { width: 9%; }
+#periods th:nth-child(9) { width: 8%; white-space: normal; }
+#periods th:nth-child(10) { width: 7%; }
+#periods input[type="date"] { min-width: 0; text-align: center; }
 
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: -2px; border: 1.5px solid rgba(29, 39, 68, .25); }
 
@@ -153,6 +162,7 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .prog .num { min-width: 64px; text-align: right; }
 #decompte th:not(:first-child), #decompte td:not(:first-child),
 #recap th:not(:first-child), #recap td:not(:first-child) { text-align: center; }
+#recap th, #recap td { padding-left: 5px; padding-right: 5px; }
 .bar { flex: 1; height: 14px; background: var(--carte); border: 2.5px solid var(--trait); border-radius: 999px; overflow: hidden; min-width: 60px; }
 .bar .fill { height: 100%; background: var(--soutien); }
 .bar .fill.full { background: var(--reussite); }
@@ -181,6 +191,12 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .picker-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .picker-multi { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; margin: -4px 0 10px; cursor: pointer; }
 .picker-multi input { width: 20px; height: 20px; accent-color: var(--lagon); }
+.mini-jauge { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.mini-jauge .mj { width: 38px; height: 10px; flex: none; border: 2px solid var(--lagon); border-radius: 999px; overflow: hidden; background: var(--carte); }
+.mini-jauge .mj i { display: block; height: 100%; background: var(--lagon); }
+.mini-jauge b { min-width: 32px; text-align: right; font-size: 14px; color: var(--lagon-texte); font-variant-numeric: tabular-nums; }
+.mini-jauge.full .mj { border-color: var(--reussite); } .mini-jauge.full .mj i { background: var(--reussite); } .mini-jauge.full b { color: var(--reussite); }
+.mini-jauge.over .mj { border-color: var(--maths); } .mini-jauge.over .mj i { background: var(--maths); } .mini-jauge.over b { color: var(--maths); }
 .picker-hint { margin: -4px 0 10px; font-size: 13.5px; color: var(--encre-douce); }
 .pick.picked { outline: 3px solid var(--encre); outline-offset: 1px; position: relative; }
 .pick.picked::after { content: "✓"; position: absolute; top: -9px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: var(--encre); color: #fff; font: 700 12px/20px var(--font-texte); text-align: center; }

@@ -536,12 +536,20 @@
     table.append(tbody);
   }
 
+  // Mini-jauge du quota annuel utilisé (récapitulatif de la période)
+  function miniJauge(done, quota, status, title) {
+    const pct = quota ? Math.round((done / quota) * 100) : 0;
+    return el("div", { class: "mini-jauge " + status, title },
+      el("div", { class: "mj" }, el("i", { style: { width: Math.min(100, pct) + "%" } })),
+      el("b", {}, pct + " %"));
+  }
+
   function renderRecap() {
     const yt = yearTotals();
     const t = yt.byPeriodTotals[currentPeriod];
     const table = $("#recap");
     table.innerHTML = "";
-    table.append(el("thead", {}, el("tr", {}, el("th", {}, "Classe"), el("th", {}, "Par semaine"), el("th", {}, "Sur la période"), el("th", {}, "Reste à l'année"))));
+    table.append(el("thead", {}, el("tr", {}, el("th", {}, "Classe"), el("th", {}, "Par semaine"), el("th", {}, "Sur la période"), el("th", {}, "Quota utilisé"))));
     const tb = el("tbody");
     let totW = 0, totP = 0;
     for (const c of CLASSES) {
@@ -556,11 +564,16 @@
           el("td", {}, swatch(c.id), c.id),
           el("td", { class: "num" }, fmtDur(x.week)),
           el("td", { class: "num" }, fmtDur(x.period)),
-          el("td", { class: "num " + pc.status }, pc.status === "over" ? "Dépassé (+" + fmtDur(pc.total - yt.quotaMin) + ")" : fmtDur(pc.remaining))
+          el("td", {}, miniJauge(pc.total, yt.quotaMin, pc.status,
+            `${c.id} : ${fmtDur(pc.total)} programmées sur ${fmtDur(yt.quotaMin)}` +
+            (pc.status === "over" ? ` (dépassé de ${fmtDur(pc.total - yt.quotaMin)})` : ` · reste ${fmtDur(pc.remaining)}`)))
         )
       );
     }
-    tb.append(el("tr", { class: "total" }, el("td", {}, "Total"), el("td", { class: "num" }, fmtDur(totW)), el("td", { class: "num" }, fmtDur(totP)), el("td")));
+    const totYear = CLASSES.reduce((a, c) => a + yt.perClass[c.id].total, 0);
+    const besoin = CLASSES.length * yt.quotaMin;
+    tb.append(el("tr", { class: "total" }, el("td", {}, "Total"), el("td", { class: "num" }, fmtDur(totW)), el("td", { class: "num" }, fmtDur(totP)),
+      el("td", {}, miniJauge(totYear, besoin, totYear > besoin ? "over" : "todo", `Toutes classes : ${fmtDur(totYear)} programmées sur ${fmtDur(besoin)}`))));
     tb.append(el("tr", { class: "free" }, el("td", {}, "Créneaux encore libres"), el("td", { class: "num" }, fmtDur(t.free) + " / sem."), el("td"), el("td")));
     table.append(tb);
   }
