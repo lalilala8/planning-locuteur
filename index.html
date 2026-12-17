@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-title" content="Teva">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#0f8e9f">
-  <link rel="stylesheet" href="css/coco.css?v=202612172341">
-  <link rel="stylesheet" href="css/style.css?v=202612172341">
+  <link rel="stylesheet" href="css/coco.css?v=202612172350">
+  <link rel="stylesheet" href="css/style.css?v=202612172350">
 </head>
 <body class="coco-page">
   <header class="barre">
@@ -148,7 +148,10 @@
         <button type="button" id="pk-tout" class="on" aria-pressed="true">Toute la période<small></small></button>
         <button type="button" id="pk-sem" aria-pressed="false">Cette semaine seulement<small></small></button>
       </div>
-      <label class="pk-motif" id="pk-motif-l" hidden><input type="text" id="pk-motif" maxlength="80" placeholder="Motif (facultatif) : sortie, échange…"></label>
+      <div class="pk-motif" id="pk-motif-l" hidden>
+        <input type="text" id="pk-motif" maxlength="80" placeholder="Motif (facultatif) : sortie, échange…" aria-label="Motif">
+        <p class="pk-regle"><b>Effacer</b> = séance annulée : le temps reste décompté à la classe. <b>Indisponible</b> = Teva absent : non décompté. Une autre classe à la place : le temps lui revient.</p>
+      </div>
     </div>
     <label class="picker-multi"><input type="checkbox" id="picker-multi"> Plusieurs classes sur ce créneau</label>
     <p class="picker-hint" id="picker-hint" hidden>Cochez les classes puis validez : le temps est partagé à parts égales entre elles.</p>
@@ -188,8 +191,8 @@
 
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <script src="js/config.js?v=202612172341"></script>
-  <script src="js/data.js?v=202612172341"></script>
-  <script src="js/app.js?v=202612172341"></script>
+  <script src="js/config.js?v=202612172350"></script>
+  <script src="js/data.js?v=202612172350"></script>
+  <script src="js/app.js?v=202612172350"></script>
 </body>
 </html>

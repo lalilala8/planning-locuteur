@@ -173,8 +173,11 @@
       if (!f || !e || typeof e !== "object") continue;
       const iso = isoOf(w.mon + f.c * DAY_MS);
       if (!inPeriod(iso, pid) || dayOff(iso)) continue;
+      // Annulée sans échange (créneau laissé vide) : le temps reste décompté à la classe.
+      // Remplacée par une autre classe ou par « Indisponible » (Teva absent) : le temps change de main.
+      if (e.retire) continue;
       add((cellValue(pid, key) || {}).v, f, -1);
-      if (!e.retire) add(e.v, f, 1);
+      add(e.v, f, 1);
     }
     return res;
   }
@@ -568,7 +571,7 @@
           let title = `${d.label} ${row.start} – ${row.end}`;
           if (exc) {
             const base = ((val.base || {}).v) || "";
-            title += retire ? ` : ${base} retirée cette semaine seulement` : ` : ${multi ? ids.join(" + ") : v} cette semaine seulement` + (base ? ` (habituellement ${base})` : "");
+            title += retire ? ` : ${base} annulée cette semaine sans échange (temps décompté quand même)` : ` : ${multi ? ids.join(" + ") : v} cette semaine seulement` + (base ? ` (habituellement ${base})` : "");
             if (exc.motif) title += `\nMotif : ${exc.motif}`;
             if (exc.by) title += `\nModifié par ${exc.by}`;
           } else if (v) {
@@ -1480,7 +1483,10 @@
     });
     return out;
   }
-  const excTexte = (g) => (g.retire ? `${g.base || "Créneau"} retirée` : g.base ? `${g.v} à la place de ${g.base}` : `${g.v} ajoutée`);
+  const excTexte = (g) =>
+    g.retire ? `${g.base || "Créneau"} annulée sans échange (temps décompté quand même)`
+    : g.v === UNAVAILABLE.id ? `${g.base ? g.base + " : " : ""}Teva indisponible (non décompté)`
+    : g.base ? `${g.v} à la place de ${g.base}` : `${g.v} ajoutée`;
 
   function renderExcBanner() {
     const box = $("#exc-bandeau");
