@@ -184,7 +184,7 @@
       const a = Math.round(pc.total);
       const b = Math.round(quotaMin);
       pc.status = a > b ? "over" : a === b ? "full" : "todo";
-      pc.avgWeek = yc.weeks ? pc.total / yc.weeks : 0;
+      pc.avgWeek = yc.days ? pc.total / (yc.days / 5) : 0; // même base que « Conseillé par semaine »
     }
     let capacity = 0;
     for (const f of FILLABLE) capacity += f.row.min * yc.counts[f.c];
@@ -767,8 +767,7 @@
       [`Total programmé (${CLASSES.length} classes)`, fmtDur(totalProg)],
       [`Besoin total (${CLASSES.length} × quota)`, fmtDur(CLASSES.length * yt.quotaMin)],
       ["Capacité du locuteur sur l'année (tous créneaux)", fmtDur(yt.capacity)],
-      [`Moyenne par semaine et par classe (quota ÷ ${yt.yc.weeks} semaines)`, fmtDur(yt.yc.weeks ? yt.quotaMin / yt.yc.weeks : 0)],
-      ["Conseillé par semaine (jours fériés déduits)", fmtDur(yt.yc.days ? yt.quotaMin / (yt.yc.days / 5) : 0)],
+      ["Conseillé par semaine et par classe (jours sans classe déduits)", fmtDur(yt.yc.days ? yt.quotaMin / (yt.yc.days / 5) : 0)],
     ];
     const k = $("#kpis");
     k.innerHTML = "";

@@ -4,7 +4,7 @@ Site web pour remplir à plusieurs le planning hebdomadaire du locuteur d'anglai
 Il reprend le fichier Excel *Planning locuteur d'anglais 2027* :
 
 - **Planning** : les 5 périodes (P1 à P5), la grille horaire de 8 h à 15 h 30 avec récréations, pause déjeuner et mercredi après-midi sans classe. On clique sur un créneau (ou on cliquer-glisse sur plusieurs) puis on choisit la classe. Le récapitulatif de la période (par semaine, sur la période, reste à l'année, créneaux encore libres) se met à jour tout seul.
-- **Décompte annuel** : heures programmées par classe, reste à faire par rapport au quota, état (À compléter / Complet / Dépassement), moyenne par semaine, capacité du locuteur.
+- **Décompte annuel** : heures programmées par classe, reste à faire par rapport au quota, état (À compléter / Complet / Dépassement), temps conseillé par semaine (jours sans classe déduits), capacité du locuteur.
 - **Calendrier et paramètres** : quota annuel, dates des périodes, jours sans classe avec la case « Exclure ? ». Les nombres de lundis, mardis… sont recalculés automatiquement.
 - Le prénom de la personne qui a rempli un créneau s'affiche au survol.
 - Boutons **Copier la période précédente**, **Vider la période**, **Exporter en Excel** et **Imprimer**.

@@ -79,7 +79,7 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 
 /* ---------- Périodes ---------- */
 .period-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.period-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border: var(--bord) solid var(--lagon); background: var(--carte); border-radius: var(--arrondi); box-shadow: 0 4px 0 var(--lagon-fonce); margin-bottom: 4px; cursor: pointer; text-align: left; transition: transform .12s ease, box-shadow .12s ease; }
+.period-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 14px; border: var(--bord) solid var(--lagon); background: var(--carte); border-radius: var(--arrondi); box-shadow: 0 4px 0 var(--lagon-fonce); margin-bottom: 4px; cursor: pointer; text-align: center; transition: transform .12s ease, box-shadow .12s ease; }
 .period-tab strong { font: 700 18px/1.2 var(--font-texte); color: var(--lagon-texte); }
 .period-tab span { font-size: 14px; color: var(--encre-douce); }
 .period-tab:hover { background: var(--lagon-clair); }
@@ -139,7 +139,7 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .recap { position: sticky; top: 16px; overflow-x: auto; }
 
 /* ---------- Décompte ---------- */
-.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
 .kpi { margin: 0; padding: 14px 16px; }
 .kpi { box-shadow: 0 4px 0 var(--lagon-fonce); }
 .kpi-value { font: 700 26px/1.1 var(--font-texte); color: var(--lagon-texte); font-variant-numeric: tabular-nums; }
@@ -221,7 +221,7 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   .hero .teva::before { box-shadow: none; }
   main { padding: 0; max-width: none; }
   .period-tabs { display: block; }
-  .period-tab.active { border: 0; background: none; box-shadow: none; padding: 0; }
+  .period-tab.active { border: 0; background: none; box-shadow: none; padding: 0; align-items: flex-start; text-align: left; }
   .period-tab.active strong { color: var(--lagon-texte); }
   .period-tab.active span { color: var(--encre-douce); }
   .planning-layout { grid-template-columns: 1fr 260px; gap: 10px; }
