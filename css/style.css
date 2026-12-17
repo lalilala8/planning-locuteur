@@ -21,6 +21,7 @@ button, input { font: inherit; color: inherit; }
 .barre .coco-onglet--qlm { --c-clair: var(--qlm-surligneur); }
 .barre .coco-onglet:not([class*="coco-onglet--"]) { --c-clair: var(--lagon-surligneur); }
 .barre .coco-onglet span { padding: 6px 2px; }
+.barre .coco-onglet .onglet-av { width: 44px; height: 44px; flex: none; object-fit: cover; border-radius: 50%; border: 2.5px solid var(--lagon); background: #f8dbb9; }
 .barre .coco-onglet .long { padding: 0; background: none !important; }
 .barre .coco-onglet[aria-current="page"] { background: none; color: var(--c); }
 .barre .coco-onglet[aria-current="page"] span { background: linear-gradient(177deg, transparent 50%, var(--c-clair) 51%, var(--c-clair) 84%, transparent 85%); padding: 6px; }
@@ -36,7 +37,8 @@ button, input { font: inherit; color: inherit; }
 .sync.error { background: var(--maths-clair); border-color: var(--maths); color: var(--maths-fonce); }
 
 /* ---------- Titre ---------- */
-.hero { max-width: var(--page-max); margin: 14px auto 0; padding: 0 20px; }
+.hero { max-width: var(--page-max); margin: 12px auto 0; padding: 0 20px; display: flex; align-items: center; gap: var(--espace-6); }
+.hero .teva { width: 120px; height: auto; flex: none; border: var(--bord) solid var(--lagon); border-radius: var(--arrondi); box-shadow: 0 4px 0 var(--lagon-fonce); background: #f8dbb9; }
 .hero h1 { font: 400 clamp(30px, 4vw, 44px)/1.05 var(--font-titre); color: var(--encre); text-shadow: var(--ombre-titre); text-wrap: balance; }
 .hero h1 .t2 { color: var(--anglais); }
 .hero h1 .annee { color: var(--lagon-texte); }
@@ -197,6 +199,9 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   .barre .coco-onglet .long { display: none; }
   .barre .coco-onglet span { padding: 6px 0; }
   .hero h1 { font-size: 27px; }
+  .hero { gap: var(--espace-3); }
+  .hero .teva { width: 76px; }
+  .barre .coco-onglet .onglet-av { width: 34px; height: 34px; }
   body { font-size: 16px; }
   .period-tabs { display: flex; overflow-x: auto; padding-bottom: 6px; }
   .period-tab { flex: 0 0 auto; }
@@ -210,6 +215,7 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   .barre, .toolbar, .banner, .picker, .toast, .hint.small, .period-tab:not(.active) { display: none !important; }
   .hero { margin: 0 0 6px; padding: 0; }
   .hero h1 { font-size: 24px; }
+  .hero .teva { width: 56px; box-shadow: none; }
   main { padding: 0; max-width: none; }
   .period-tabs { display: block; }
   .period-tab.active { border: 0; background: none; box-shadow: none; padding: 0; }

@@ -52,4 +52,5 @@ La liste des classes, leurs couleurs et la grille horaire se trouvent dans `js/d
 
 Le site reprend la charte graphique de *La classe de maîtresse Coco* : `css/coco.css` (couleurs, polices, cadres),
 et la police des titres KG Red Hands (`fonts/`).
+L'avatar de Teva, notre locuteur, est dans `img/`.
 La mise en page propre au planning est dans `css/style.css`.
