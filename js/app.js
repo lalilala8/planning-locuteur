@@ -208,11 +208,40 @@
     return { classes: res, free };
   }
 
+  /** Minutes où Teva est « Indisponible » sur l'année : planning habituel et changements ponctuels
+   *  (seulement les vrais jours de classe) */
+  function absenceMinutes(yc) {
+    const isUnav = (v) => v === UNAVAILABLE.id;
+    let m = 0;
+    for (const p of PERIOD_IDS) {
+      const cnt = yc.per[p].counts;
+      for (const f of FILLABLE) if (isUnav((cellValue(p, f.key) || {}).v)) m += f.row.min * cnt[f.c];
+      const weeks = weeksOf(p);
+      for (const [wk, cells] of Object.entries((state.exceptions || {})[p] || {})) {
+        const w = weeks[+wk.slice(1) - 1];
+        if (!w) continue;
+        for (const [key, e] of Object.entries(cells || {})) {
+          const f = FILLABLE_BY_KEY.get(key);
+          if (!f || !e || typeof e !== "object") continue;
+          const iso = isoOf(w.mon + f.c * DAY_MS);
+          if (!inPeriod(iso, p) || dayOff(iso)) continue;
+          const baseU = isUnav((cellValue(p, key) || {}).v), excU = !e.retire && isUnav(e.v);
+          if (baseU && !excU) m -= f.row.min;
+          if (!baseU && excU) m += f.row.min;
+        }
+      }
+    }
+    return Math.max(0, m);
+  }
+
   function yearTotals() {
     const yc = yearCalendar();
     // Quota automatique : capacité du locuteur ÷ nombre de classes, arrondi à l'heure inférieure
     let capacity = 0;
     for (const f of FILLABLE) capacity += f.row.min * yc.counts[f.c];
+    // Absences de Teva (« Indisponible ») : retirées de sa capacité, le quota est recalculé pour tous
+    const absence = absenceMinutes(yc);
+    capacity -= absence;
     const quotaMin = Math.floor(capacity / CLASSES.length / 60) * 60;
     const perClass = {};
     for (const c of CLASSES) perClass[c.id] = { byPeriod: {}, total: 0 };
@@ -233,7 +262,7 @@
       pc.status = a > b ? "over" : a === b ? "full" : "todo";
       pc.avgWeek = yc.days ? pc.total / (yc.days / 5) : 0; // même base que « Conseillé par semaine »
     }
-    return { yc, quotaMin, perClass, byPeriodTotals, capacity };
+    return { yc, quotaMin, perClass, byPeriodTotals, capacity, absence };
   }
 
   const STATUS_LABEL = { over: "Dépassement", full: "Complet", todo: "À compléter" };
@@ -980,7 +1009,7 @@
       [fmtDur(yt.quotaMin), "Quota par classe", "Quota annuel par classe, calculé automatiquement (onglet Calendrier)"],
       [pct + " %", `Avancement : ${fmtDur(totalProg)} sur ${fmtDur(besoin)}`, `Heures déjà programmées pour les ${CLASSES.length} classes, sur le besoin total (${CLASSES.length} × quota)`,
         el("div", { class: "jauge", role: "progressbar", "aria-label": "Avancement de l'année", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct }, el("i", { style: { width: Math.min(100, pct) + "%" } }))],
-      [fmtDur(yt.capacity), "Capacité de Teva sur l'année", "Total de tous les créneaux du locuteur sur l'année, jours sans classe déduits"],
+      [fmtDur(yt.capacity), "Capacité de Teva sur l'année", "Total de tous les créneaux du locuteur sur l'année, jours sans classe" + (yt.absence ? ` et absences de Teva (${fmtDur(yt.absence)})` : "") + " déduits"],
       [fmtDur(yt.yc.days ? yt.quotaMin / (yt.yc.days / 5) : 0), "Conseillé par semaine et par classe", "Temps à prévoir chaque semaine pour atteindre le quota, jours sans classe déduits"],
     ];
     const k = $("#kpis");
@@ -1048,8 +1077,10 @@
     const yt = yearTotals();
     $("#quota").textContent = fmtDur(yt.quotaMin);
     $("#quota-calc").textContent =
-      `Calculé automatiquement : ${fmtDur(yt.capacity)} de capacité du locuteur ÷ ${CLASSES.length} classes = ${fmtDur(yt.capacity / CLASSES.length)}, ` +
-      "arrondi à l'heure inférieure. Il se met à jour tout seul dès que les périodes ou les jours sans classe changent.";
+      "Calculé automatiquement : " +
+      (yt.absence ? `${fmtDur(yt.capacity + yt.absence)} de créneaux − ${fmtDur(yt.absence)} d'absence de Teva (« Indisponible ») = ` : "") +
+      `${fmtDur(yt.capacity)} de capacité du locuteur ÷ ${CLASSES.length} classes = ${fmtDur(yt.capacity / CLASSES.length)}, ` +
+      "arrondi à l'heure inférieure. Il se met à jour tout seul dès que les périodes, les jours sans classe ou les absences de Teva changent.";
 
     const pt = $("#periods");
     pt.innerHTML = "";
@@ -1485,7 +1516,7 @@
   }
   const excTexte = (g) =>
     g.retire ? `${g.base || "Créneau"} annulée sans échange (temps décompté quand même)`
-    : g.v === UNAVAILABLE.id ? `${g.base ? g.base + " : " : ""}Teva indisponible (non décompté)`
+    : g.v === UNAVAILABLE.id ? `${g.base ? g.base + " : " : ""}Teva indisponible (retiré de sa capacité)`
     : g.base ? `${g.v} à la place de ${g.base}` : `${g.v} ajoutée`;
 
   function renderExcBanner() {
@@ -1501,6 +1532,16 @@
       const m = Math.round(eff[c.id]);
       return el("span", { class: m > 0 ? "p" : "m" }, `${c.id} ${m > 0 ? "+" : "−"}${Math.abs(m) < 60 ? Math.abs(m) + " min" : fmtDur(Math.abs(m))}`);
     });
+    // Effet sur la capacité de Teva (absences « Indisponible »)
+    let cap = 0;
+    for (const g of groups) {
+      if (g.off) continue;
+      const min = g.keys.reduce((a, k) => a + FILLABLE_BY_KEY.get(k).row.min, 0);
+      const baseU = g.base === UNAVAILABLE.id, excU = !g.retire && g.v === UNAVAILABLE.id;
+      if (excU && !baseU) cap -= min;
+      if (baseU && !excU) cap += min;
+    }
+    if (cap) effList.push(el("span", { class: cap > 0 ? "p" : "m" }, `capacité de Teva ${cap > 0 ? "+" : "−"}${Math.abs(cap) < 60 ? Math.abs(cap) + " min" : fmtDur(Math.abs(cap))}`));
     const effEl = el("div", { class: "eff" }, effList.length ? "Effet sur le décompte : " : "Aucun effet sur le décompte.");
     effList.forEach((x, i) => app(effEl, i ? " · " : null, x));
     const ul = el("ul");
