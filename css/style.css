@@ -36,8 +36,12 @@ button, input { font: inherit; color: inherit; }
 .sync.error { background: var(--maths-clair); border-color: var(--maths); color: var(--maths-fonce); }
 
 /* ---------- Titre ---------- */
-.hero { max-width: var(--page-max); margin: 12px auto 0; padding: 0 20px; display: flex; align-items: center; gap: var(--espace-6); }
-.hero .teva { width: 120px; height: auto; flex: none; border: var(--bord) solid var(--lagon); border-radius: var(--arrondi); box-shadow: 0 4px 0 var(--lagon-fonce); background: #f8dbb9; }
+.hero { max-width: var(--page-max); margin: 4px auto 0; padding: 0 20px; display: flex; align-items: center; gap: var(--espace-6); }
+/* Teva sort d'une pastille ronde : le corps dans le cercle, la tête qui dépasse */
+.hero .teva { --t: 150px; position: relative; pointer-events: none; width: var(--t); height: var(--t); flex: none; margin-top: calc(var(--t) * .19); }
+.hero .teva::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--lagon-clair); border: var(--bord) solid var(--lagon); box-shadow: 0 4px 0 var(--lagon-fonce); }
+.hero .teva-clip { position: absolute; left: var(--bord); right: var(--bord); bottom: var(--bord); height: calc(var(--t) * 1.25); border-radius: 0 0 calc(var(--t) / 2) calc(var(--t) / 2); overflow: hidden; }
+.hero .teva-clip img { position: absolute; left: 50%; bottom: calc(var(--t) * -.04); transform: translateX(-50%); height: calc(var(--t) * 1.21); width: auto; }
 .hero h1 { font: 400 clamp(30px, 4vw, 44px)/1.05 var(--font-titre); color: var(--encre); text-shadow: var(--ombre-titre); text-wrap: balance; }
 .hero h1 .annee { display: inline-block; font-size: .62em; vertical-align: .32em; background: var(--lagon); color: var(--sur-couleur); padding: 4px 14px 2px; border-radius: var(--arrondi-pilule); text-shadow: none; margin-left: 4px; box-shadow: 0 3px 0 var(--lagon-fonce); }
 
@@ -143,6 +147,7 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .col-prog { min-width: 190px; }
 .prog { display: flex; align-items: center; gap: 10px; }
 .prog .num { min-width: 64px; text-align: right; }
+#decompte th:not(:first-child), #decompte td:not(:first-child) { text-align: center; }
 .bar { flex: 1; height: 14px; background: var(--carte); border: 2.5px solid var(--trait); border-radius: 999px; overflow: hidden; min-width: 60px; }
 .bar .fill { height: 100%; background: var(--soutien); }
 .bar .fill.full { background: var(--reussite); }
@@ -197,7 +202,7 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   .barre .coco-onglet > span { padding: 6px 0; }
   .hero h1 { font-size: 27px; }
   .hero { gap: var(--espace-3); }
-  .hero .teva { width: 76px; }
+  .hero .teva { --t: 84px; }
   .barre .coco-onglet .onglet-av { width: 34px; height: 34px; }
   body { font-size: 16px; }
   .period-tabs { display: flex; overflow-x: auto; padding-bottom: 6px; }
@@ -210,9 +215,10 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   @page { size: A4 landscape; margin: 10mm; }
   body, .coco-page { background: #fff; font-size: 11px; }
   .barre, .toolbar, .banner, .picker, .toast, .hint.small, .period-tab:not(.active) { display: none !important; }
-  .hero { margin: 0 0 6px; padding: 0; }
+  .hero { margin: 0 0 6px; padding: 10px 0 0; }
   .hero h1 { font-size: 24px; }
-  .hero .teva { width: 56px; box-shadow: none; }
+  .hero .teva { --t: 60px; }
+  .hero .teva::before { box-shadow: none; }
   main { padding: 0; max-width: none; }
   .period-tabs { display: block; }
   .period-tab.active { border: 0; background: none; box-shadow: none; padding: 0; }
