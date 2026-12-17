@@ -51,5 +51,5 @@ La liste des classes, leurs couleurs et la grille horaire se trouvent dans `js/d
 ## Présentation
 
 Le site reprend la charte graphique de *La classe de maîtresse Coco* : `css/coco.css` (couleurs, polices, cadres),
-les polices KG Red Hands et KG Always A Good Time (`fonts/`) et les personnages (`img/`).
+et la police des titres KG Red Hands (`fonts/`).
 La mise en page propre au planning est dans `css/style.css`.

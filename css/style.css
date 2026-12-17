@@ -16,11 +16,10 @@ button, input { font: inherit; color: inherit; }
 /* ---------- Barre du haut (comme classe-coco) ---------- */
 .barre { max-width: var(--page-max); margin: 0 auto; padding: 16px 20px 0; display: flex; justify-content: space-between; align-items: center; gap: var(--espace-4); flex-wrap: wrap; }
 .barre .coco-onglets { gap: 4px; align-items: center; }
-.barre .coco-onglet { border: 0; background: none; min-height: 56px; padding: 0 6px 0 4px; gap: 8px; font-size: 24px; line-height: 1; border-radius: var(--arrondi-petit); color: var(--c); }
+.barre .coco-onglet { border: 0; background: none; min-height: 56px; padding: 0 6px; gap: 8px; font-size: 24px; line-height: 1; border-radius: var(--arrondi-petit); color: var(--c); }
 .barre .coco-onglet--maths { --c-clair: var(--maths-surligneur); }
 .barre .coco-onglet--qlm { --c-clair: var(--qlm-surligneur); }
 .barre .coco-onglet:not([class*="coco-onglet--"]) { --c-clair: var(--lagon-surligneur); }
-.barre .coco-onglet .onglet-av { width: 46px; height: 46px; flex: none; object-fit: contain; }
 .barre .coco-onglet span { padding: 6px 2px; }
 .barre .coco-onglet .long { padding: 0; background: none !important; }
 .barre .coco-onglet[aria-current="page"] { background: none; color: var(--c); }
@@ -37,10 +36,9 @@ button, input { font: inherit; color: inherit; }
 .sync.error { background: var(--maths-clair); border-color: var(--maths); color: var(--maths-fonce); }
 
 /* ---------- Titre ---------- */
-.hero { max-width: var(--page-max); margin: 8px auto 0; padding: 0 20px; display: flex; align-items: center; gap: var(--espace-4); }
-.hero img { width: 96px; height: auto; flex: none; }
+.hero { max-width: var(--page-max); margin: 14px auto 0; padding: 0 20px; }
 .hero h1 { font: 400 clamp(30px, 4vw, 44px)/1.05 var(--font-titre); color: var(--encre); text-shadow: var(--ombre-titre); text-wrap: balance; }
-.hero h1 .t2 { font-family: "KG Always A Good Time", var(--font-titre); font-size: 1.12em; color: var(--anglais); }
+.hero h1 .t2 { color: var(--anglais); }
 .hero h1 .annee { color: var(--lagon-texte); }
 
 .banner { max-width: var(--page-max); width: calc(100% - 40px); margin: 14px auto 0; padding: 12px 18px; background: var(--soutien-clair); color: var(--encre); border: var(--bord) solid var(--soutien); border-radius: var(--arrondi); font-size: 16px; }
@@ -196,10 +194,8 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   .banner { width: calc(100% - 24px); }
   .barre .coco-onglets { gap: 0 2px; }
   .barre .coco-onglet { font-size: 19px; gap: 3px; min-height: 48px; padding: 0 2px; }
-  .barre .coco-onglet .onglet-av { width: 32px; height: 32px; }
   .barre .coco-onglet .long { display: none; }
   .barre .coco-onglet span { padding: 6px 0; }
-  .hero img { width: 56px; }
   .hero h1 { font-size: 27px; }
   body { font-size: 16px; }
   .period-tabs { display: flex; overflow-x: auto; padding-bottom: 6px; }
@@ -213,7 +209,6 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   body, .coco-page { background: #fff; font-size: 11px; }
   .barre, .toolbar, .banner, .picker, .toast, .hint.small, .period-tab:not(.active) { display: none !important; }
   .hero { margin: 0 0 6px; padding: 0; }
-  .hero img { width: 48px; }
   .hero h1 { font-size: 24px; }
   main { padding: 0; max-width: none; }
   .period-tabs { display: block; }
