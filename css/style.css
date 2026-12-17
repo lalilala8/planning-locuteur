@@ -258,7 +258,7 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
 .ws-info { margin-left: auto; color: var(--encre-douce); font-size: 14.5px; }
 .grid th .jour-off { display: block; margin-top: 3px; font: 600 12px/1 var(--font-texte); background: rgba(255,255,255,.22); border-radius: 999px; padding: 3px 6px; }
 .grid th.off { background: var(--trait); }
-.grid td.slot.off { opacity: .35; filter: grayscale(.85); }
+.grid td.slot.off { background: #f3f5f7; cursor: default; }
 
 /* Lien-bouton (PDF de programmation…) */
 .btn-lien { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: var(--bord) solid var(--lagon-fonce); border-radius: var(--arrondi-petit); background: var(--lagon); color: var(--sur-couleur); font: 600 15px var(--font-texte); text-decoration: none; box-shadow: 0 3px 0 var(--lagon-fonce); margin-bottom: 3px; }

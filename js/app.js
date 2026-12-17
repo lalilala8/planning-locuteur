@@ -508,10 +508,13 @@
     renderPlanning();
   }
 
+  let printMode = false;
+  window.addEventListener("beforeprint", () => { printMode = true; renderGrid(); });
+  window.addEventListener("afterprint", () => { printMode = false; renderGrid(); });
   function renderGrid() {
     const table = $("#grid");
     const cal = periodCalendar(currentPeriod);
-    const wd = weekDays();
+    const wd = printMode ? weekDays().map((d) => ({ ...d, off: null })) : weekDays();
     table.innerHTML = "";
     table.append(
       el(
@@ -542,6 +545,10 @@
             return;
           }
           const key = slotKey(d.key, row);
+          if (wd[c].off) {
+            tr.append(el("td", { class: "slot off", "data-key": key, "data-r": r, "data-c": c, title: `${d.label} : ${wd[c].motif || wd[c].off}` }));
+            return;
+          }
           const val = weekValue(currentPeriod, currentWeek, key);
           const v = val && val.v;
           const exc = val && val.exc;
@@ -659,7 +666,8 @@
   function cellsInRect(a, b) {
     const r0 = Math.min(a.r, b.r), r1 = Math.max(a.r, b.r);
     const c0 = Math.min(a.c, b.c), c1 = Math.max(a.c, b.c);
-    return FILLABLE.filter((f) => f.r >= r0 && f.r <= r1 && f.c >= c0 && f.c <= c1).map((f) => f.key);
+    const off = weekDays().map((d) => !!d.off);
+    return FILLABLE.filter((f) => f.r >= r0 && f.r <= r1 && f.c >= c0 && f.c <= c1 && !off[f.c]).map((f) => f.key);
   }
   function posOf(td) {
     return { r: +td.dataset.r, c: +td.dataset.c, key: td.dataset.key };
@@ -669,8 +677,9 @@
   }
 
   const grid = $("#grid");
+  const activeSlot = (e) => { const td = e.target.closest("td.slot"); return td && !td.classList.contains("off") ? td : null; };
   grid.addEventListener("pointerdown", (e) => {
-    const td = e.target.closest("td.slot");
+    const td = activeSlot(e);
     lastPointerType = e.pointerType;
     if (!td || e.button !== 0) return;
     if (e.pointerType === "mouse") {
@@ -688,7 +697,7 @@
   });
   grid.addEventListener("pointerover", (e) => {
     if (!dragging) return;
-    const td = e.target.closest("td.slot");
+    const td = activeSlot(e);
     if (!td) return;
     selection = new Set(cellsInRect(anchor, posOf(td)));
     paintSelection();
@@ -701,7 +710,7 @@
   });
   // Écrans tactiles : un appui = un créneau
   grid.addEventListener("click", (e) => {
-    const td = e.target.closest("td.slot");
+    const td = activeSlot(e);
     if (!td || lastPointerType === "mouse") return;
     const p = posOf(td);
     anchor = p;
@@ -710,7 +719,7 @@
     openCell(td);
   });
   grid.addEventListener("keydown", (e) => {
-    const td = e.target.closest("td.slot");
+    const td = activeSlot(e);
     if (!td || (e.key !== "Enter" && e.key !== " ")) return;
     e.preventDefault();
     const p = posOf(td);
@@ -721,7 +730,7 @@
   });
 
   function lastSelectedCell(e) {
-    const td = e && e.target && e.target.closest && e.target.closest("td.slot");
+    const td = e && e.target && e.target.closest && e.target.closest("td.slot:not(.off)");
     if (td && selection.has(td.dataset.key)) return td;
     const keys = [...selection];
     return grid.querySelector(`td[data-key="${keys[keys.length - 1]}"]`);
@@ -1298,6 +1307,19 @@
   }
 
   /** Contenu d'une fiche de séance (lecture) */
+  /** « red, blue, I am… (emotions, age) » -> 3 étiquettes : on ne coupe pas à l'intérieur des parenthèses */
+  function splitVocab(txt) {
+    const out = [];
+    let cur = "", depth = 0;
+    for (const ch of String(txt)) {
+      if (ch === "(" || ch === "[") depth++;
+      else if ((ch === ")" || ch === "]") && depth) depth--;
+      if (!depth && (ch === "," || ch === ";" || ch === "\n")) { out.push(cur); cur = ""; continue; }
+      cur += ch;
+    }
+    out.push(cur);
+    return out.map((x) => x.trim().replace(/[.]$/, "")).filter(Boolean);
+  }
   function seanceView(clsId, pid, n) {
     const s = seanceOf(clsId, pid, n);
     const wrap = el("div", { class: "seance" });
@@ -1310,7 +1332,7 @@
     }
     const bloc = (titre, ...contenu) => app(wrap, el("div", { class: "bloc" }, el("h4", {}, titre), ...contenu));
     if (s.theme) bloc("Thème / objectif", el("p", { class: "theme" }, s.theme));
-    if (s.vocab) bloc("Vocabulaire", el("div", { class: "voc" }, s.vocab.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => el("span", {}, x))));
+    if (s.vocab) bloc("Vocabulaire ou structures", el("div", { class: "voc" }, splitVocab(s.vocab).map((x) => el("span", {}, x))));
     if (s.deroule) bloc("Déroulé", el("ol", {}, s.deroule.split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean).map((x) => el("li", {}, x))));
     if (s.materiel) bloc("Matériel", el("p", {}, s.materiel));
     const liens = liensOf(s).map((l) => lienEl("🔗 " + lienLabel(l), l.u)).filter(Boolean);
@@ -1741,7 +1763,7 @@
     const body = el("div", { class: "se-sem-b" });
     app(body, 
       champ("theme", "Thème / objectif", { ph: "Ex. : Colours · nommer 6 couleurs" }),
-      champ("vocab", "Vocabulaire / structures", { ph: "Séparez par des virgules : red, blue, What colour is it?" }),
+      champ("vocab", "Vocabulaire ou structures", { ph: "Séparez par des virgules : red, blue, What colour is it?" }),
       champ("deroule", "Déroulé de la séance", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
       champ("materiel", "Matériel", { ph: "Ex. : flashcards, enceinte, fiche coloriage" })
     );
