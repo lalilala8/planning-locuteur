@@ -141,14 +141,13 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .recap { position: sticky; top: 16px; overflow-x: auto; }
 
 /* ---------- Décompte ---------- */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
-.kpi { margin: 0; padding: 14px 16px; }
-.kpi { box-shadow: 0 4px 0 var(--lagon-fonce); }
-.kpi-value { font: 700 26px/1.1 var(--font-texte); color: var(--lagon-texte); font-variant-numeric: tabular-nums; }
-.kpi-label { color: var(--encre-douce); font-size: 14px; margin-top: 4px; }
-.kpi .jauge { height: 16px; margin-top: 10px; border: 2.5px solid var(--lagon); border-radius: 999px; background: var(--carte); overflow: hidden; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px 0; margin: 0 0 22px; }
+.kpi { text-align: center; padding: 2px 16px; border-left: 2px solid var(--papier-grille); }
+.kpi:first-child { border-left: 0; }
+.kpi-value { font: 700 24px/1.15 var(--font-texte); color: var(--lagon-texte); font-variant-numeric: tabular-nums; }
+.kpi-label { color: var(--encre-douce); font-size: 14px; margin-top: 2px; }
+.kpi .jauge { height: 10px; max-width: 200px; margin: 5px auto 3px; border: 2px solid var(--lagon); border-radius: 999px; background: var(--carte); overflow: hidden; }
 .kpi .jauge i { display: block; height: 100%; background: var(--lagon); border-radius: 999px; }
-.kpi .jauge-legende { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 14px; color: var(--encre-douce); }
 .col-prog { min-width: 190px; }
 .prog { display: flex; align-items: center; gap: 10px; }
 .prog .num { min-width: 64px; text-align: right; }
@@ -221,6 +220,8 @@ dialog input:focus { outline: none; border-color: var(--lagon); }
   .period-tabs { display: flex; overflow-x: auto; padding-bottom: 6px; }
   .period-tab { flex: 0 0 auto; }
   .toolbar .spacer { display: none; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .kpi:nth-child(3) { border-left: 0; }
 }
 
 /* ---------- Impression ---------- */

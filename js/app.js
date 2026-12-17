@@ -843,18 +843,17 @@
     const totalProg = CLASSES.reduce((a, c) => a + yt.perClass[c.id].total, 0);
     const besoin = CLASSES.length * yt.quotaMin;
     const pct = besoin ? Math.round((totalProg / besoin) * 100) : 0;
+    // Chiffres clés : un bandeau en 4 colonnes [valeur, libellé, info-bulle, jauge éventuelle]
     const kpis = [
-      ["Quota annuel par classe", fmtDur(yt.quotaMin)],
-      ["Avancement de l'année", pct + " %", [
-        el("div", { class: "jauge", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct }, el("i", { style: { width: Math.min(100, pct) + "%" } })),
-        el("div", { class: "jauge-legende" }, el("span", {}, fmtDur(totalProg) + " programmées"), el("span", {}, "sur " + fmtDur(besoin))),
-      ]],
-      ["Capacité du locuteur sur l'année (tous créneaux)", fmtDur(yt.capacity)],
-      ["Conseillé par semaine et par classe (jours sans classe déduits)", fmtDur(yt.yc.days ? yt.quotaMin / (yt.yc.days / 5) : 0)],
+      [fmtDur(yt.quotaMin), "Quota par classe", "Quota annuel par classe, calculé automatiquement (onglet Calendrier)"],
+      [pct + " %", `Avancement : ${fmtDur(totalProg)} sur ${fmtDur(besoin)}`, `Heures déjà programmées pour les ${CLASSES.length} classes, sur le besoin total (${CLASSES.length} × quota)`,
+        el("div", { class: "jauge", role: "progressbar", "aria-label": "Avancement de l'année", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct }, el("i", { style: { width: Math.min(100, pct) + "%" } }))],
+      [fmtDur(yt.capacity), "Capacité de Teva sur l'année", "Total de tous les créneaux du locuteur sur l'année, jours sans classe déduits"],
+      [fmtDur(yt.yc.days ? yt.quotaMin / (yt.yc.days / 5) : 0), "Conseillé par semaine et par classe", "Temps à prévoir chaque semaine pour atteindre le quota, jours sans classe déduits"],
     ];
     const k = $("#kpis");
     k.innerHTML = "";
-    for (const [label, value, extra] of kpis) k.append(el("div", { class: "kpi card" }, el("div", { class: "kpi-value" }, value), el("div", { class: "kpi-label" }, label), extra || []));
+    for (const [value, label, title, jauge] of kpis) k.append(el("div", { class: "kpi", title }, el("div", { class: "kpi-value" }, value), jauge || [], el("div", { class: "kpi-label" }, label)));
 
     const table = $("#decompte");
     table.innerHTML = "";
