@@ -1473,7 +1473,7 @@
     const mods = modalitesOf(s);
     if (mods.length) bloc("Modalités d'intervention", el("div", { class: "voc mods" }, mods.map((x) => el("span", {}, x))));
     if (s.vocab) bloc("Vocabulaire ou structures", el("div", { class: "voc" }, splitVocab(s.vocab).map((x) => el("span", {}, x))));
-    if (s.deroule) bloc("Déroulé de cette semaine", el("ol", {}, s.deroule.split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean).map((x) => el("li", {}, x))));
+    if (s.deroule) bloc("Déroulé", el("ol", {}, s.deroule.split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean).map((x) => el("li", {}, x))));
     if (s.materiel) bloc("Matériel", el("p", {}, s.materiel));
     const liens = liensOf(s).map((l) => lienEl("🔗 " + lienLabel(l), l.u)).filter(Boolean);
     if (liens.length) bloc("Liens", el("div", { class: "liens" }, liens));
@@ -1829,7 +1829,7 @@
     if (mods.length) app(box, el("p", {}, el("b", {}, "Modalités : "), mods.join(" · ")));
     if (s.vocab) app(box, el("p", {}, el("b", {}, "Vocabulaire ou structures : "), splitVocab(s.vocab).join(" · ")));
     const etapes = String(s.deroule || "").split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
-    if (etapes.length) app(box, el("p", { class: "cj-label" }, el("b", {}, "Déroulé de cette semaine :")), el("ol", {}, etapes.map((x) => el("li", {}, x))));
+    if (etapes.length) app(box, el("p", { class: "cj-label" }, el("b", {}, "Déroulé :")), el("ol", {}, etapes.map((x) => el("li", {}, x))));
     if (s.materiel) app(box, el("p", {}, el("b", {}, "Matériel : "), s.materiel));
     const liens = liensOf(s).map(lienLabel).filter(Boolean);
     if (liens.length) app(box, el("p", {}, el("b", {}, "Liens : "), liens.join(" · ")));
@@ -2058,9 +2058,9 @@
     app(body, 
       domaineChoix(),
       champ("theme", "Thème / objectif", { ph: "Ex. : Colours · nommer 6 couleurs" }),
-      champ("vocab", "Vocabulaire ou structures", { wide: true, ph: "Séparez par des virgules : red, blue, What colour is it?" }),
       modalitesChoix(),
-      champ("deroule", "Déroulé de cette semaine (valable pour toutes les séances de la semaine)", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
+      champ("vocab", "Vocabulaire ou structures", { wide: true, ph: "Séparez par des virgules : red, blue, What colour is it?" }),
+      champ("deroule", "Déroulé", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
       champ("materiel", "Matériel", { ph: "Ex. : flashcards, enceinte, fiche coloriage" })
     );
     // Liens
