@@ -393,7 +393,27 @@ body.vue-journee .hero { display: none; }
 .etat.ok { background: var(--reussite-clair); color: var(--reussite); }
 .etat.ko { background: var(--soutien-clair); color: var(--soutien-fonce); }
 .etat.now { background: var(--lagon); color: var(--sur-couleur); }
-.se-sem-b { border-top: 2px solid var(--papier-grille); padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+.se-sem-b { border-top: 2px solid var(--papier-grille); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.se-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+.se-champs .se-info { align-self: end; text-align: right; margin: 0; }
+/* Plusieurs séances dans la semaine (ex. lundi anglais, jeudi QLM) */
+.se-seance.multi { border: 2px solid var(--papier-grille); border-left: 6px solid var(--lagon); border-radius: var(--arrondi-petit); padding: 0 14px 14px; }
+.se-seance-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 48px; margin: 0 -14px 12px; padding: 6px 14px; background: var(--lagon-clair); border-bottom: 2px solid var(--papier-grille); }
+.se-seance-h b { font: 700 16px var(--font-texte); color: var(--lagon-texte); white-space: nowrap; }
+.se-seance-h span { color: var(--encre); font-size: 14.5px; min-width: 0; }
+.se-seance-h span.vide { color: var(--encre-douce); font-style: italic; }
+.se-suppr-seance { margin-left: auto; min-height: 36px; border: 0; background: none; color: var(--maths); font: 600 14px var(--font-texte); cursor: pointer; text-decoration: underline; padding: 0 4px; }
+.se-cren-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+.se-cren-chip { min-height: 44px; padding: 6px 14px; border: 2px solid var(--papier-grille); border-radius: 999px; background: #fff; cursor: pointer; font: 400 15px var(--font-texte); color: var(--encre); }
+.se-cren-chip b { font-weight: 700; }
+.se-cren-chip small { color: var(--encre-douce); }
+.se-cren-chip.on { border-color: var(--lagon); background: var(--lagon); color: var(--sur-couleur); }
+.se-cren-chip.on small { color: inherit; }
+.se-cren-chip.on::before { content: "✓ "; font-weight: 700; }
+.se-cren-aide { margin: 2px 0 0; color: var(--encre-douce); font-size: 13.5px; }
+.se-cren-aide.alerte { color: var(--soutien-fonce); font-weight: 600; }
+.se-ajout-seance { align-self: flex-start; margin: 0; border-style: dashed; }
+.etat.nb { background: var(--lagon-clair); color: var(--lagon-texte); }
 .se-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .se-f > span { font: 600 14.5px var(--font-texte); color: var(--lagon-texte); }
 .se-f.wide { grid-column: 1 / -1; }
@@ -418,7 +438,8 @@ body.vue-journee .hero { display: none; }
 .se-sem-pied .btn { margin: 0; }
 .se-info { color: var(--encre-douce); font-size: 13.5px; margin-left: auto; }
 @media (max-width: 700px) {
-  .se-sem-b { grid-template-columns: 1fr; }
+  .se-champs { grid-template-columns: 1fr; }
+  .se-champs .se-info { text-align: left; }
   .se-resume { display: none; }
   .se-lien { grid-template-columns: 1fr 44px; }
   .se-lien .t { grid-column: 1 / -1; }

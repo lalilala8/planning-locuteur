@@ -1323,6 +1323,51 @@
   const seanceFilled = (s) => !!(s && (s.domaine || s.theme || s.vocab || s.deroule || s.materiel || liensOf(s).length || modalitesOf(s).length));
   const progOf = (clsId, pid) => ((state.progs || {})[classKey(clsId)] || {})[pid] || "";
 
+  // --- Plusieurs séances dans la même semaine (ex. lundi anglais, jeudi QLM) -------
+  // La séance 1 est à la racine de seances/<classe>/<P>/w<N> ; les suivantes dans …/autres/<id>.
+  // Chacune peut porter « creneaux » : les débuts des créneaux de la semaine qu'elle concerne (ex. "jeu-1330").
+  const creneauxOf = (s) => Object.values((s && s.creneaux) || {}).filter(Boolean);
+  function seancesSemaine(clsId, pid, n) {
+    const root = seanceOf(clsId, pid, n) || {};
+    const base = `seances/${classKey(clsId)}/${pid}/w${n}`;
+    const out = [{ id: "", s: root, path: base }];
+    for (const id of Object.keys(root.autres || {}).sort())
+      if (root.autres[id] && typeof root.autres[id] === "object") out.push({ id, s: root.autres[id], path: `${base}/autres/${id}` });
+    return out;
+  }
+  /** Séance qui correspond à un créneau (clés des quarts d'heure du bloc) */
+  function seancePour(clsId, pid, n, keys) {
+    const all = seancesSemaine(clsId, pid, n);
+    if (all.length === 1) return all[0].s;
+    // Créneau choisi dans une séance, sinon il revient à la séance 1
+    const k = keys || [];
+    const exp = all.find((x) => creneauxOf(x.s).some((c) => k.includes(c)));
+    return (exp || all[0]).s;
+  }
+  const semaineRemplie = (clsId, pid, n) => seancesSemaine(clsId, pid, n).some((x) => seanceFilled(x.s));
+  const titreSeance = (s) => (s && (s.theme || s.domaine)) || "";
+  /** Créneaux d'une classe dans une semaine (jours de classe seulement) */
+  function blocsClasse(clsId, pid, n) {
+    const wk = weeksOf(pid)[n - 1];
+    if (!wk) return [];
+    const out = [];
+    DAYS.forEach((d, c) => {
+      const iso = isoOf(wk.mon + c * DAY_MS);
+      if (!inPeriod(iso, pid) || dayOff(iso)) return;
+      let cur = null;
+      for (const row of GRID) {
+        if (row.pause || !row.min || (row.closed || []).includes(d.key)) { cur = null; continue; }
+        const key = slotKey(d.key, row);
+        const v = (weekValue(pid, n, key) || {}).v;
+        if (!classesOf(v).includes(clsId)) { cur = null; continue; }
+        if (cur && cur.v === v) { cur.end = row.end; cur.keys.push(key); continue; }
+        cur = { v, c, jour: d.label, start: row.start, end: row.end, keys: [key] };
+        out.push(cur);
+      }
+    });
+    return out;
+  }
+
   function safeUrl(u) {
     u = String(u || "").trim();
     if (!u) return "";
@@ -1371,8 +1416,8 @@
     out.push(cur);
     return out.map((x) => x.trim().replace(/[.]$/, "")).filter(Boolean);
   }
-  function seanceView(clsId, pid, n) {
-    const s = seanceOf(clsId, pid, n);
+  function seanceView(clsId, pid, n, keys) {
+    const s = seancePour(clsId, pid, n, keys);
     const wrap = el("div", { class: "seance" });
     if (!seanceFilled(s)) {
       app(wrap, 
@@ -1587,7 +1632,7 @@
     }
     for (const id of ids) {
       if (ids.length > 1) app(corps, el("h3", { class: "sp-sous", style: { borderColor: COLOR[id] } }, id));
-      app(corps, seanceView(id, currentPeriod, currentWeek));
+      app(corps, seanceView(id, currentPeriod, currentWeek, b.keys));
     }
     if (day.iso) {
       const su = suiviOf(day.iso, v, b.start);
@@ -1670,8 +1715,8 @@
       const v = val.v;
       const ids = classesOf(v).filter((id) => id !== UNAVAILABLE.id);
       if (!ids.length) { cur = null; continue; }
-      if (cur && cur.v === v) { cur.end = row.end; cur.min += row.min; cur.exc = cur.exc || !!val.exc; continue; }
-      cur = { v, ids, start: row.start, end: row.end, min: row.min, exc: !!val.exc };
+      if (cur && cur.v === v) { cur.end = row.end; cur.min += row.min; cur.exc = cur.exc || !!val.exc; cur.keys.push(slotKey(DAYS[c].key, row)); continue; }
+      cur = { v, ids, start: row.start, end: row.end, min: row.min, exc: !!val.exc, keys: [slotKey(DAYS[c].key, row)] };
       out.push(cur);
     }
     // Pauses seulement entre deux classes
@@ -1716,7 +1761,7 @@
     for (const b of blocks) {
       if (b.pause) { app(liste, el("div", { class: "mj-pause" }, `${b.pause} · ${b.start} – ${b.end}`)); continue; }
       const su = suiviOf(mjDate, b.v, b.start) || {};
-      const themes = b.ids.map((id) => { const x = seanceOf(id, w.pid, w.n) || {}; return x.theme || x.domaine; }).filter(Boolean);
+      const themes = b.ids.map((id) => titreSeance(seancePour(id, w.pid, w.n, b.keys))).filter(Boolean);
       const on = b.start === mjSel;
       app(liste, 
         el("button", { class: "mj-item" + (on ? " on" : "") + (su.fait ? " fait" : ""), type: "button", "aria-expanded": String(on), onclick: () => { mjSel = b.start; renderJournee(); } },
@@ -1730,8 +1775,8 @@
   }
 
   // --- Cahier journal imprimable (une page A4 par jour) ---------------------------
-  function cahierSeance(id, w) {
-    const s = seanceOf(id, w.pid, w.n);
+  function cahierSeance(id, w, keys) {
+    const s = seancePour(id, w.pid, w.n, keys);
     const box = el("div", { class: "cj-seance" });
     if (!seanceFilled(s)) {
       app(box, el("p", { class: "cj-vide" }, "Séance non renseignée"), el("div", { class: "cj-lignes" }, el("i"), el("i")));
@@ -1773,7 +1818,7 @@
       if (b.exc) app(corps, el("p", { class: "cj-exc" }, "✏️ Changement pour cette semaine seulement"));
       for (const id of b.ids) {
         if (b.ids.length > 1) app(corps, el("p", { class: "cj-sous", style: { borderColor: COLOR[id] } }, id));
-        app(corps, cahierSeance(id, w));
+        app(corps, cahierSeance(id, w, b.keys));
       }
       app(sec, el("div", { class: "cj-bloc" },
         el("div", { class: "cj-h", style: bandStyle(b.ids) }, el("b", {}, `${b.start}`), el("small", {}, b.end), el("span", { class: "cj-cl" }, b.ids.join(" + ")), el("small", {}, fmtDur(b.min))),
@@ -1827,14 +1872,14 @@
 
   function journeeFiche(b, w, inline) {
     const su = suiviOf(mjDate, b.v, b.start) || {};
-    const themes = b.ids.map((id) => (seanceOf(id, w.pid, w.n) || {}).theme).filter(Boolean);
+    const themes = b.ids.map((id) => titreSeance(seancePour(id, w.pid, w.n, b.keys))).filter(Boolean);
     const box = el("div", { class: "mj-carte" + (inline ? " inline" : "") });
     if (!inline)
       app(box, el("div", { class: "mj-bandeau", style: bandStyle(b.ids) }, el("span", { class: "mj-gros" }, b.ids.join(" + ")), el("span", {}, `${b.start} – ${b.end}` + (themes.length ? " · " : ""), themes.length ? el("b", {}, themes.join(" · ")) : null)));
     const corps = el("div", { class: "mj-corps" });
     for (const id of b.ids) {
       if (b.ids.length > 1) app(corps, el("h3", { class: "sp-sous", style: { borderColor: COLOR[id] } }, id));
-      app(corps, seanceView(id, w.pid, w.n));
+      app(corps, seanceView(id, w.pid, w.n, b.keys));
     }
     app(box, corps);
     const note = el("textarea", { class: "mj-note", rows: 1, placeholder: "Note pour l'enseignant·e (facultatif)…", "aria-label": "Note pour l'enseignant" });
@@ -1870,7 +1915,7 @@
     const weeks = weeksOf(sePeriod);
     if (!seOpen) {
       const w = targetWeek(todayIso());
-      const firstEmpty = weeks.find((x) => !seanceFilled(seanceOf(seClasse, sePeriod, x.n)));
+      const firstEmpty = weeks.find((x) => !semaineRemplie(seClasse, sePeriod, x.n));
       seOpen = new Set([w && w.pid === sePeriod ? w.n : firstEmpty ? firstEmpty.n : 1]);
     }
     const chips = $("#se-classes");
@@ -1901,8 +1946,8 @@
     list.innerHTML = "";
     const today = weekOfDate(todayIso());
     for (const wk of weeks) {
-      const s = seanceOf(seClasse, sePeriod, wk.n);
-      const filled = seanceFilled(s);
+      const toutes = seancesSemaine(seClasse, sePeriod, wk.n);
+      const filled = toutes.some((x) => seanceFilled(x.s));
       const open = seOpen.has(wk.n);
       const isNow = today && today.pid === sePeriod && today.n === wk.n;
       const card = el("div", { class: "se-sem" + (open ? " open" : ""), id: "se-w" + wk.n });
@@ -1911,11 +1956,12 @@
           el("b", {}, "Semaine " + wk.n),
           el("span", { class: "se-dates" }, `${fmtCourt(wk.mon)} → ${fmtCourt(wk.fri)}`),
           isNow ? el("span", { class: "etat now" }, "Cette semaine") : null,
-          el("span", { class: "se-resume" }, (s && s.theme) || ""),
+          el("span", { class: "se-resume" }, toutes.map((x) => titreSeance(x.s)).filter(Boolean).join(" · ")),
+          toutes.length > 1 ? el("span", { class: "etat nb" }, `${toutes.length} séances`) : null,
           el("span", { class: "etat " + (filled ? "ok" : "ko") }, filled ? "Remplie" : "À remplir"),
           el("span", { class: "se-chev" }, open ? "▴" : "▾"))
       );
-      if (open) app(card, seanceForm(wk, s));
+      if (open) app(card, seanceForm(wk));
       app(list, card);
     }
     if (seScrollTo) {
@@ -1925,121 +1971,201 @@
     }
   }
 
-  function seanceForm(wk, s) {
-    s = s || {};
+  let seFocus = null; // séance tout juste ajoutée : on la montre
+  function seanceForm(wk) {
     const base = `seances/${classKey(seClasse)}/${sePeriod}/w${wk.n}`;
-    const save = (field, value) => write({ [`${base}/${field}`]: value === "" || (Array.isArray(value) && !value.length) ? null : value, [`${base}/by`]: myName() || "Anonyme", [`${base}/at`]: Date.now() });
-    const champ = (field, label, opts = {}) => {
-      const input = opts.multi
-        ? el("textarea", { rows: Math.max(opts.rows || 4, String(s[field] || "").split("\n").length + 1), placeholder: opts.ph || "" })
-        : el("input", { type: "text", placeholder: opts.ph || "" });
-      input.value = s[field] || "";
-      input.addEventListener("change", () => save(field, input.value.trim()));
-      return el("label", { class: "se-f" + (opts.wide ? " wide" : "") }, el("span", {}, label), input);
-    };
-    function domaineChoix() {
-      const sel = el("select", { "aria-label": "Domaine d'enseignement" });
-      app(sel, el("option", { value: "" }, "— Choisir le domaine —"));
-      const liste = DOMAINES[cycleOf(seClasse)];
-      const connus = new Set();
-      for (const [disc, sous] of liste) {
-        if (!sous.length) { app(sel, el("option", { value: disc }, disc)); connus.add(disc); continue; }
-        const g = el("optgroup", { label: disc });
-        app(g, el("option", { value: disc }, `${disc} (plusieurs sous-domaines)`));
-        connus.add(disc);
-        for (const x of sous) { app(g, el("option", { value: `${disc} · ${x}` }, `${disc} · ${x}`)); connus.add(`${disc} · ${x}`); }
-        app(sel, g);
-      }
-      // Valeur ancienne qui n'est plus dans la liste (autre cycle) : on la garde visible
-      if (s.domaine && !connus.has(s.domaine)) app(sel, el("option", { value: s.domaine }, s.domaine));
-      sel.value = s.domaine || "";
-      sel.addEventListener("change", () => save("domaine", sel.value));
-      return el("label", { class: "se-f" }, el("span", {}, `Domaine d'enseignement `, el("small", {}, `(cycle ${cycleOf(seClasse)})`)), sel);
-    }
-    function modalitesChoix() {
-      const coches = new Set(modCodes(s));
-      const choix = el("div", { class: "se-mods-choix" });
-      for (const [k, l] of MODALITES) {
-        const cb = el("input", { type: "checkbox", value: k });
-        cb.checked = coches.has(k);
-        cb.addEventListener("change", () => save("modalites", [...choix.querySelectorAll("input:checked")].map((x) => x.value)));
-        app(choix, el("label", { class: "se-mod" }, cb, el("span", {}, l)));
-      }
-      return el("div", { class: "se-f wide se-mods", role: "group", "aria-label": "Modalités d'intervention" },
-        el("span", {}, "Modalités d'intervention ", el("small", {}, "(plusieurs choix possibles)")), choix);
-    }
+    const toutes = seancesSemaine(seClasse, sePeriod, wk.n);
+    const multi = toutes.length > 1;
+    const blocs = blocsClasse(seClasse, sePeriod, wk.n);
+    const qui = () => myName() || "Anonyme";
     const body = el("div", { class: "se-sem-b" });
-    app(body, 
-      domaineChoix(),
-      champ("theme", "Thème / objectif", { ph: "Ex. : Colours · nommer 6 couleurs" }),
-      modalitesChoix(),
-      champ("vocab", "Vocabulaire ou structures", { wide: true, ph: "Séparez par des virgules : red, blue, What colour is it?" }),
-      champ("deroule", "Déroulé", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
-      champ("materiel", "Matériel", { ph: "Ex. : flashcards, enceinte, fiche coloriage" })
-    );
-    // Liens
-    const liens = el("div", { class: "se-liens" });
-    const saveLiens = () => {
-      const rows = [...liens.querySelectorAll(".se-lien")].map((r) => ({ t: r.querySelector(".t").value.trim(), u: safeUrl(r.querySelector(".u").value) })).filter((l) => l.u);
-      save("liens", rows);
-    };
-    const addRow = (l = {}) => {
-      const t = el("input", { type: "text", class: "t", placeholder: "Titre (ex. : chanson)" });
-      const u = el("input", { type: "url", class: "u", placeholder: "Lien https://…" });
-      t.value = l.t || "";
-      u.value = l.u || "";
-      t.addEventListener("change", saveLiens);
-      u.addEventListener("change", saveLiens);
-      const row = el("div", { class: "se-lien" }, t, u, el("button", { class: "se-suppr", type: "button", "aria-label": "Retirer ce lien", onclick: () => { row.remove(); saveLiens(); } }, "✕"));
-      liens.insertBefore(row, addBtn);
-      return row;
-    };
-    const addBtn = el("button", { class: "se-ajout", type: "button", onclick: () => addRow().querySelector(".t").focus() }, "+ Ajouter un lien");
-    app(liens, addBtn);
-    liensOf(s).forEach((l) => addRow(l));
-    app(body, el("div", { class: "se-f" }, el("span", {}, "Liens (vidéo, chanson, document…)"), liens));
+    toutes.forEach((x, i) => app(body, seanceBloc(x, i)));
 
+    function seanceBloc(x, i) {
+      const s = x.s || {};
+      const save = (field, value) => write({ [`${x.path}/${field}`]: value === "" || (Array.isArray(value) && !value.length) ? null : value, [`${x.path}/by`]: qui(), [`${x.path}/at`]: Date.now() });
+      const champ = (field, label, opts = {}) => {
+        const input = opts.multi
+          ? el("textarea", { rows: Math.max(opts.rows || 4, String(s[field] || "").split("\n").length + 1), placeholder: opts.ph || "" })
+          : el("input", { type: "text", placeholder: opts.ph || "" });
+        input.value = s[field] || "";
+        input.addEventListener("change", () => save(field, input.value.trim()));
+        return el("label", { class: "se-f" + (opts.wide ? " wide" : "") }, el("span", {}, label), input);
+      };
+      function domaineChoix() {
+        const sel = el("select", { "aria-label": "Domaine d'enseignement" });
+        app(sel, el("option", { value: "" }, "— Choisir le domaine —"));
+        const liste = DOMAINES[cycleOf(seClasse)];
+        const connus = new Set();
+        for (const [disc, sous] of liste) {
+          if (!sous.length) { app(sel, el("option", { value: disc }, disc)); connus.add(disc); continue; }
+          const g = el("optgroup", { label: disc });
+          app(g, el("option", { value: disc }, `${disc} (plusieurs sous-domaines)`));
+          connus.add(disc);
+          for (const y of sous) { app(g, el("option", { value: `${disc} · ${y}` }, `${disc} · ${y}`)); connus.add(`${disc} · ${y}`); }
+          app(sel, g);
+        }
+        // Valeur ancienne qui n'est plus dans la liste (autre cycle) : on la garde visible
+        if (s.domaine && !connus.has(s.domaine)) app(sel, el("option", { value: s.domaine }, s.domaine));
+        sel.value = s.domaine || "";
+        sel.addEventListener("change", () => save("domaine", sel.value));
+        return el("label", { class: "se-f" }, el("span", {}, `Domaine d'enseignement `, el("small", {}, `(cycle ${cycleOf(seClasse)})`)), sel);
+      }
+      function modalitesChoix() {
+        const coches = new Set(modCodes(s));
+        const choix = el("div", { class: "se-mods-choix" });
+        for (const [k, l] of MODALITES) {
+          const cb = el("input", { type: "checkbox", value: k });
+          cb.checked = coches.has(k);
+          cb.addEventListener("change", () => save("modalites", [...choix.querySelectorAll("input:checked")].map((y) => y.value)));
+          app(choix, el("label", { class: "se-mod" }, cb, el("span", {}, l)));
+        }
+        return el("div", { class: "se-f wide se-mods", role: "group", "aria-label": "Modalités d'intervention" },
+          el("span", {}, "Modalités d'intervention ", el("small", {}, "(plusieurs choix possibles)")), choix);
+      }
+      /** Choix des créneaux de la semaine qui reviennent à cette séance */
+      function creneauxChoix() {
+        const box = el("div", { class: "se-f wide se-cren", role: "group", "aria-label": "Créneaux de cette séance" });
+        app(box, el("span", {}, "Créneaux de cette séance ", el("small", {}, "(touchez pour choisir)")));
+        if (!blocs.length) {
+          app(box, el("p", { class: "se-cren-aide" }, `${seClasse} n'a pas de créneau dans le planning cette semaine.`));
+          return box;
+        }
+        const mes = creneauxOf(s);
+        const chips = el("div", { class: "se-cren-choix" });
+        for (const bl of blocs) {
+          const explicite = mes.some((c) => bl.keys.includes(c));
+          const on = seancePour(seClasse, sePeriod, wk.n, bl.keys) === x.s;
+          const autres = classesOf(bl.v).filter((id) => id !== seClasse);
+          app(chips, el("button", {
+            class: "se-cren-chip" + (on ? " on" : ""), type: "button", "aria-pressed": String(on),
+            onclick: () => {
+              const updates = {};
+              if (i > 0 && explicite) {
+                updates[`${x.path}/creneaux`] = mes.filter((c) => !bl.keys.includes(c));
+              } else if (on) {
+                return toast("Ce créneau revient déjà à la séance 1. Pour le changer, touchez-le dans une autre séance.");
+              } else {
+                for (const y of toutes) {
+                  const cr = creneauxOf(y.s);
+                  if (y !== x && cr.some((c) => bl.keys.includes(c))) updates[`${y.path}/creneaux`] = cr.filter((c) => !bl.keys.includes(c));
+                }
+                if (i > 0) updates[`${x.path}/creneaux`] = [...mes, bl.keys[0]];
+              }
+              for (const k of Object.keys(updates)) if (!updates[k].length) updates[k] = null;
+              write(updates);
+            } },
+            el("b", {}, bl.jour.slice(0, 3) + "."), ` ${bl.start} – ${bl.end}`, autres.length ? el("small", {}, ` avec ${autres.join(", ")}`) : null));
+        }
+        app(box, chips);
+        if (i === 0) app(box, el("p", { class: "se-cren-aide" }, "Les créneaux qui ne sont pas choisis dans une autre séance reviennent à la séance 1."));
+        else if (!mes.length) app(box, el("p", { class: "se-cren-aide alerte" }, "Touchez le ou les créneaux de cette séance : sinon elle n'apparaîtra pas dans le planning de Teva."));
+        return box;
+      }
+
+      const bloc = el("div", { class: "se-seance" + (multi ? " multi" : ""), "data-seance": x.id || "1" });
+      if (multi) {
+        const titre = titreSeance(s);
+        app(bloc, el("div", { class: "se-seance-h" },
+          el("b", {}, `Séance ${i + 1}`),
+          titre ? el("span", {}, titre) : el("span", { class: "vide" }, "à remplir"),
+          el("button", { class: "se-suppr-seance", type: "button", onclick: () => supprimer(x, i) }, "Supprimer cette séance")));
+      }
+      const champs = el("div", { class: "se-champs" });
+      app(champs,
+        multi ? creneauxChoix() : null,
+        domaineChoix(),
+        champ("theme", "Thème / objectif", { ph: "Ex. : Colours · nommer 6 couleurs" }),
+        modalitesChoix(),
+        champ("vocab", "Vocabulaire ou structures", { wide: true, ph: "Séparez par des virgules : red, blue, What colour is it?" }),
+        champ("deroule", "Déroulé", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
+        champ("materiel", "Matériel", { ph: "Ex. : flashcards, enceinte, fiche coloriage" })
+      );
+      // Liens
+      const liens = el("div", { class: "se-liens" });
+      const saveLiens = () => {
+        const rows = [...liens.querySelectorAll(".se-lien")].map((r) => ({ t: r.querySelector(".t").value.trim(), u: safeUrl(r.querySelector(".u").value) })).filter((l) => l.u);
+        save("liens", rows);
+      };
+      const addRow = (l = {}) => {
+        const t = el("input", { type: "text", class: "t", placeholder: "Titre (ex. : chanson)" });
+        const u = el("input", { type: "url", class: "u", placeholder: "Lien https://…" });
+        t.value = l.t || "";
+        u.value = l.u || "";
+        t.addEventListener("change", saveLiens);
+        u.addEventListener("change", saveLiens);
+        const row = el("div", { class: "se-lien" }, t, u, el("button", { class: "se-suppr", type: "button", "aria-label": "Retirer ce lien", onclick: () => { row.remove(); saveLiens(); } }, "✕"));
+        liens.insertBefore(row, addBtn);
+        return row;
+      };
+      const addBtn = el("button", { class: "se-ajout", type: "button", onclick: () => addRow().querySelector(".t").focus() }, "+ Ajouter un lien");
+      app(liens, addBtn);
+      liensOf(s).forEach((l) => addRow(l));
+      app(champs, el("div", { class: "se-f" }, el("span", {}, "Liens (vidéo, chanson, document…)"), liens));
+      app(champs, el("p", { class: "se-info" }, s.at ? `Enregistré automatiquement${s.by ? " · par " + s.by : ""}, le ${new Date(s.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}` : "Enregistré automatiquement dès que vous quittez un champ."));
+      app(bloc, champs);
+      if (seFocus && seFocus === x.id) {
+        seFocus = null;
+        setTimeout(() => { bloc.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+      }
+      return bloc;
+    }
+
+    function supprimer(x, i) {
+      const avant = clone(seanceOf(seClasse, sePeriod, wk.n));
+      if (seanceFilled(x.s) && !confirm(`Supprimer la séance ${i + 1}${titreSeance(x.s) ? " « " + titreSeance(x.s) + " »" : ""} de la semaine ${wk.n} (${seClasse}) ?`)) return;
+      const updates = {};
+      if (i > 0) updates[x.path] = null;
+      else {
+        // La séance 1 part : la séance 2 prend sa place
+        const suiv = toutes[1];
+        for (const f of [...SEANCE_FIELDS, "creneaux"]) updates[`${base}/${f}`] = clone(suiv.s[f]) || null;
+        updates[`${base}/by`] = qui();
+        updates[`${base}/at`] = Date.now();
+        updates[suiv.path] = null;
+      }
+      write(updates);
+      toast(`Séance ${i + 1} supprimée.`, { action: "Annuler", duration: UNDO_MS, onAction: () => { write({ [base]: avant }); toast("Séance rétablie."); } });
+    }
+
+    app(body, el("button", { class: "btn small se-ajout-seance", type: "button", onclick: () => {
+      const id = "s" + Date.now().toString(36);
+      seFocus = id;
+      write({ [`${base}/autres/${id}/by`]: qui(), [`${base}/autres/${id}/at`]: Date.now() });
+    } }, "＋ Ajouter une autre séance cette semaine (autre domaine)"));
+
+    // Actions sur toute la semaine (toutes ses séances)
+    const quoi = multi ? "les séances" : "la séance";
     const pied = el("div", { class: "se-sem-pied" });
     if (wk.n > 1)
       app(pied, el("button", { class: "btn small", type: "button", onclick: () => {
-        const prev = seanceOf(seClasse, sePeriod, wk.n - 1);
-        if (!seanceFilled(prev)) return toast(`La semaine ${wk.n - 1} est vide.`);
-        if (seanceFilled(s) && !confirm(`Remplacer la fiche de la semaine ${wk.n} par celle de la semaine ${wk.n - 1} ?`)) return;
-        const updates = {};
-        for (const f of SEANCE_FIELDS) updates[`${base}/${f}`] = prev[f] || null;
-        updates[`${base}/by`] = myName() || "Anonyme";
-        updates[`${base}/at`] = Date.now();
-        write(updates);
-        toast(`Semaine ${wk.n - 1} dupliquée.`);
+        if (!semaineRemplie(seClasse, sePeriod, wk.n - 1)) return toast(`La semaine ${wk.n - 1} est vide.`);
+        if (semaineRemplie(seClasse, sePeriod, wk.n) && !confirm(`Remplacer ${quoi} de la semaine ${wk.n} par celles de la semaine ${wk.n - 1} ?`)) return;
+        write({ [base]: { ...clone(seanceOf(seClasse, sePeriod, wk.n - 1)), by: qui(), at: Date.now() } });
+        toast(`Semaine ${wk.n - 1} reprise.`);
       } }, `← Reprendre la semaine ${wk.n - 1}`));
-    // Dupliquer la séance vers la semaine suivante (ou la semaine 1 de la période suivante)
+    // Dupliquer vers la semaine suivante (ou la semaine 1 de la période suivante)
     const nbSem = weeksOf(sePeriod).length;
     const pIdx = PERIOD_IDS.indexOf(sePeriod);
     const cible = wk.n < nbSem ? { pid: sePeriod, n: wk.n + 1 } : pIdx < PERIOD_IDS.length - 1 ? { pid: PERIOD_IDS[pIdx + 1], n: 1 } : null;
     if (cible) {
       const nomCible = cible.pid === sePeriod ? `semaine ${cible.n}` : `semaine 1 de la période ${cible.pid.slice(1)}`;
       app(pied, el("button", { class: "btn small primary", type: "button", onclick: () => {
-        const cur = seanceOf(seClasse, sePeriod, wk.n) || {}; // état à jour (le champ en cours vient d'être enregistré)
-        if (!seanceFilled(cur)) return toast(`La semaine ${wk.n} est vide : rien à dupliquer.`);
-        if (seanceFilled(seanceOf(seClasse, cible.pid, cible.n)) && !confirm(`La ${nomCible} est déjà remplie. La remplacer par cette séance ?`)) return;
-        const dest = `seances/${classKey(seClasse)}/${cible.pid}/w${cible.n}`;
-        const updates = {};
-        for (const f of SEANCE_FIELDS) updates[`${dest}/${f}`] = clone(cur[f]) || null;
-        updates[`${dest}/by`] = myName() || "Anonyme";
-        updates[`${dest}/at`] = Date.now();
-        write(updates);
-        toast(`Séance dupliquée en ${nomCible}.`, { action: "Voir", onAction: () => goSeances(seClasse, cible.pid, cible.n) });
-      } }, `Dupliquer la séance en ${nomCible} →`));
+        // état à jour (le champ en cours vient d'être enregistré)
+        if (!semaineRemplie(seClasse, sePeriod, wk.n)) return toast(`La semaine ${wk.n} est vide : rien à dupliquer.`);
+        if (semaineRemplie(seClasse, cible.pid, cible.n) && !confirm(`La ${nomCible} est déjà remplie. La remplacer ?`)) return;
+        write({ [`seances/${classKey(seClasse)}/${cible.pid}/w${cible.n}`]: { ...clone(seanceOf(seClasse, sePeriod, wk.n)), by: qui(), at: Date.now() } });
+        toast(multi ? `Séances dupliquées en ${nomCible}.` : `Séance dupliquée en ${nomCible}.`, { action: "Voir", onAction: () => goSeances(seClasse, cible.pid, cible.n) });
+      } }, `Dupliquer ${quoi} en ${nomCible} →`));
     }
-    // Effacer la séance (avec 30 secondes pour annuler)
+    // Effacer la semaine (avec 30 secondes pour annuler)
     app(pied, el("button", { class: "btn small efface", type: "button", onclick: () => {
       const avant = clone(seanceOf(seClasse, sePeriod, wk.n));
-      if (!seanceFilled(avant)) return toast(`La semaine ${wk.n} est déjà vide.`);
-      if (!confirm(`Effacer la séance de la semaine ${wk.n} (${seClasse}) ?`)) return;
+      if (!avant) return toast(`La semaine ${wk.n} est déjà vide.`);
+      if (!confirm(`Effacer ${quoi} de la semaine ${wk.n} (${seClasse}) ?`)) return;
       write({ [base]: null });
-      toast(`Séance de la semaine ${wk.n} effacée.`, { action: "Annuler", duration: UNDO_MS, onAction: () => { write({ [base]: avant }); toast("Séance rétablie."); } });
-    } }, "Effacer la séance"));
-    app(pied, el("span", { class: "se-info" }, s.at ? `Enregistré automatiquement${s.by ? " · par " + s.by : ""}, le ${new Date(s.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}` : "Enregistré automatiquement dès que vous quittez un champ."));
+      toast(`Semaine ${wk.n} effacée.`, { action: "Annuler", duration: UNDO_MS, onAction: () => { write({ [base]: avant }); toast("Séance rétablie."); } });
+    } }, multi ? "Effacer toute la semaine" : "Effacer la séance"));
     app(body, pied);
     return body;
   }
