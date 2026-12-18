@@ -16,7 +16,7 @@ window.PLANNING_CONFIG = {
 
   // Clé publique des notifications (la clé privée correspondante est un secret GitHub : VAPID_PRIVATE_KEY)
   // Adresse de la fonction Netlify qui envoie les notifications tout de suite (sinon : toutes les 10 min via GitHub)
-  veilleurUrl: "",
+  veilleurUrl: "https://planning-locuteur.netlify.app/veilleur",
 
   vapidPublicKey: "BPhzvJBHx8son_mmxPVhd70XVjzMUFoEQU7tKJcyRk9aqbhpFWZWWt3r7Zgi0kji8R2B62RKvccAYhypNM4TMdM",
 };
