@@ -399,6 +399,9 @@ body.vue-journee .hero { display: none; }
 .se-f.wide { grid-column: 1 / -1; }
 .se-f input, .se-f textarea, .se-lien input { width: 100%; min-height: 44px; border: 2px solid var(--papier-grille); border-radius: var(--arrondi-petit); padding: 9px 12px; font: 400 16px/1.35 var(--font-texte); color: var(--encre); background: #fff; }
 .se-f textarea { resize: vertical; }
+.se-f select { width: 100%; min-height: 44px; border: 2px solid var(--papier-grille); border-radius: var(--arrondi-petit); padding: 9px 12px; font: 400 16px/1.35 var(--font-texte); color: var(--encre); background: #fff; }
+.se-f select:focus { outline: none; border-color: var(--lagon); }
+.seance .domaine { font-weight: 600; color: var(--lagon-texte); }
 /* Modalités d'intervention : cases à cocher en pastilles (faciles à toucher sur iPad) */
 .se-f > span small { font-weight: 400; color: var(--encre-douce); }
 .se-mods-choix { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -530,6 +533,7 @@ body.vue-journee .hero { display: none; }
   .cj-corps ol { margin: 0 0 1mm; padding-left: 5mm; }
   .cj-corps li { margin: 0.4mm 0; }
   .cj-theme { font-weight: 700; font-size: 11.5pt; }
+  .cj-domaine { font-size: 9pt; font-weight: 700; color: #0a6b78; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 1px; }
   .cj-label { margin-bottom: 0.3mm !important; }
   .cj-vide { font-style: italic; color: #6b7591; }
   .cj-exc { font-weight: 600; font-size: 9pt; }

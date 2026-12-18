@@ -1261,7 +1261,33 @@
   const WEEK_MS = 7 * DAY_MS;
   const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-  const SEANCE_FIELDS = ["theme", "modalites", "vocab", "deroule", "materiel", "liens"];
+  const SEANCE_FIELDS = ["domaine", "theme", "modalites", "vocab", "deroule", "materiel", "liens"];
+  // Domaines d'enseignement : programmes de l'école primaire de Nouvelle-Calédonie (DENC, 2021), sans le français.
+  // [discipline, [sous-domaines]] : la valeur enregistrée est « Discipline » ou « Discipline · sous-domaine ».
+  const EFCK = "Éléments fondamentaux de la culture kanak et ouverture aux cultures de NC";
+  const DOMAINES = {
+    2: [
+      ["Langues vivantes (anglais)", []],
+      ["Mathématiques", ["Nombres et calculs", "Grandeurs et mesures", "Espace et géométrie"]],
+      ["Questionner le monde", ["Le vivant, la matière et les objets", "L'espace et le temps", "Les organisations du monde"]],
+      ["Enseignement moral et civique", []],
+      [EFCK, []],
+      ["Éducation physique et sportive", []],
+      ["Enseignements artistiques", ["Arts plastiques", "Éducation musicale"]],
+    ],
+    3: [
+      ["Langues vivantes (anglais)", []],
+      ["Mathématiques", ["Nombres et calculs", "Grandeurs et mesures", "Espace et géométrie"]],
+      ["Sciences et technologie", ["Matière, mouvement, énergie, information", "Le vivant, sa diversité et les fonctions qui le caractérisent", "Matériaux et objets techniques", "La planète Terre, les êtres vivants dans leur environnement"]],
+      ["Histoire et géographie", ["Histoire", "Géographie"]],
+      ["Enseignement moral et civique", []],
+      [EFCK, []],
+      ["Éducation physique et sportive", []],
+      ["Enseignements artistiques", ["Arts plastiques", "Éducation musicale", "Histoire des arts"]],
+    ],
+  };
+  /** CP, CE1, CE2 : cycle 2 ; CM1, CM2 : cycle 3 */
+  const cycleOf = (id) => (/^(CP|CE)/.test(String(id)) ? 2 : 3);
   // Modalités d'intervention (plusieurs choix possibles) : code enregistré -> libellé affiché
   const MODALITES = [
     ["tandem", "Enseignement en tandem"],
@@ -1380,7 +1406,7 @@
   const modCodes = (s) => Object.values((s && s.modalites) || {});
   /** Libellés des modalités cochées, dans l'ordre de la liste */
   const modalitesOf = (s) => { const v = modCodes(s); return MODALITES.filter(([k]) => v.includes(k)).map(([, l]) => l); };
-  const seanceFilled = (s) => !!(s && (s.theme || s.vocab || s.deroule || s.materiel || liensOf(s).length || modalitesOf(s).length));
+  const seanceFilled = (s) => !!(s && (s.domaine || s.theme || s.vocab || s.deroule || s.materiel || liensOf(s).length || modalitesOf(s).length));
   const progOf = (clsId, pid) => ((state.progs || {})[classKey(clsId)] || {})[pid] || "";
 
   function safeUrl(u) {
@@ -1442,6 +1468,7 @@
       return wrap;
     }
     const bloc = (titre, ...contenu) => app(wrap, el("div", { class: "bloc" }, el("h4", {}, titre), ...contenu));
+    if (s.domaine) bloc("Domaine d'enseignement", el("p", { class: "domaine" }, s.domaine));
     if (s.theme) bloc("Thème / objectif", el("p", { class: "theme" }, s.theme));
     const mods = modalitesOf(s);
     if (mods.length) bloc("Modalités d'intervention", el("div", { class: "voc mods" }, mods.map((x) => el("span", {}, x))));
@@ -1775,7 +1802,7 @@
     for (const b of blocks) {
       if (b.pause) { app(liste, el("div", { class: "mj-pause" }, `${b.pause} · ${b.start} – ${b.end}`)); continue; }
       const su = suiviOf(mjDate, b.v, b.start) || {};
-      const themes = b.ids.map((id) => (seanceOf(id, w.pid, w.n) || {}).theme).filter(Boolean);
+      const themes = b.ids.map((id) => { const x = seanceOf(id, w.pid, w.n) || {}; return x.theme || x.domaine; }).filter(Boolean);
       const on = b.start === mjSel;
       app(liste, 
         el("button", { class: "mj-item" + (on ? " on" : "") + (su.fait ? " fait" : ""), type: "button", "aria-expanded": String(on), onclick: () => { mjSel = b.start; renderJournee(); } },
@@ -1796,6 +1823,7 @@
       app(box, el("p", { class: "cj-vide" }, "Séance non renseignée"), el("div", { class: "cj-lignes" }, el("i"), el("i")));
       return box;
     }
+    if (s.domaine) app(box, el("p", { class: "cj-domaine" }, s.domaine));
     if (s.theme) app(box, el("p", { class: "cj-theme" }, s.theme));
     const mods = modalitesOf(s);
     if (mods.length) app(box, el("p", {}, el("b", {}, "Modalités : "), mods.join(" · ")));
@@ -1995,6 +2023,25 @@
       input.addEventListener("change", () => save(field, input.value.trim()));
       return el("label", { class: "se-f" + (opts.wide ? " wide" : "") }, el("span", {}, label), input);
     };
+    function domaineChoix() {
+      const sel = el("select", { "aria-label": "Domaine d'enseignement" });
+      app(sel, el("option", { value: "" }, "— Choisir le domaine —"));
+      const liste = DOMAINES[cycleOf(seClasse)];
+      const connus = new Set();
+      for (const [disc, sous] of liste) {
+        if (!sous.length) { app(sel, el("option", { value: disc }, disc)); connus.add(disc); continue; }
+        const g = el("optgroup", { label: disc });
+        app(g, el("option", { value: disc }, `${disc} (plusieurs sous-domaines)`));
+        connus.add(disc);
+        for (const x of sous) { app(g, el("option", { value: `${disc} · ${x}` }, `${disc} · ${x}`)); connus.add(`${disc} · ${x}`); }
+        app(sel, g);
+      }
+      // Valeur ancienne qui n'est plus dans la liste (autre cycle) : on la garde visible
+      if (s.domaine && !connus.has(s.domaine)) app(sel, el("option", { value: s.domaine }, s.domaine));
+      sel.value = s.domaine || "";
+      sel.addEventListener("change", () => save("domaine", sel.value));
+      return el("label", { class: "se-f" }, el("span", {}, `Domaine d'enseignement `, el("small", {}, `(cycle ${cycleOf(seClasse)})`)), sel);
+    }
     function modalitesChoix() {
       const coches = new Set(modCodes(s));
       const choix = el("div", { class: "se-mods-choix" });
@@ -2009,8 +2056,9 @@
     }
     const body = el("div", { class: "se-sem-b" });
     app(body, 
+      domaineChoix(),
       champ("theme", "Thème / objectif", { ph: "Ex. : Colours · nommer 6 couleurs" }),
-      champ("vocab", "Vocabulaire ou structures", { ph: "Séparez par des virgules : red, blue, What colour is it?" }),
+      champ("vocab", "Vocabulaire ou structures", { wide: true, ph: "Séparez par des virgules : red, blue, What colour is it?" }),
       modalitesChoix(),
       champ("deroule", "Déroulé de cette semaine (valable pour toutes les séances de la semaine)", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
       champ("materiel", "Matériel", { ph: "Ex. : flashcards, enceinte, fiche coloriage" })
