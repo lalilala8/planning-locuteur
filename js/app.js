@@ -990,6 +990,7 @@
     });
   });
   $("#btn-print").addEventListener("click", () => {
+    finCahier();
     if (currentView !== "planning") showView("planning");
     window.print();
   });
@@ -1757,6 +1758,99 @@
     }
     if (wide) app(fiche, journeeFiche(seances.find((b) => b.start === mjSel), w, false));
   }
+
+  // --- Cahier journal imprimable (une page A4 par jour) ---------------------------
+  function cahierSeance(id, w) {
+    const s = seanceOf(id, w.pid, w.n);
+    const box = el("div", { class: "cj-seance" });
+    if (!seanceFilled(s)) {
+      app(box, el("p", { class: "cj-vide" }, "Séance non renseignée"), el("div", { class: "cj-lignes" }, el("i"), el("i")));
+      return box;
+    }
+    if (s.theme) app(box, el("p", { class: "cj-theme" }, s.theme));
+    if (s.vocab) app(box, el("p", {}, el("b", {}, "Vocabulaire ou structures : "), splitVocab(s.vocab).join(" · ")));
+    const etapes = String(s.deroule || "").split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
+    if (etapes.length) app(box, el("p", { class: "cj-label" }, el("b", {}, "Déroulé de cette semaine :")), el("ol", {}, etapes.map((x) => el("li", {}, x))));
+    if (s.materiel) app(box, el("p", {}, el("b", {}, "Matériel : "), s.materiel));
+    const liens = liensOf(s).map(lienLabel).filter(Boolean);
+    if (liens.length) app(box, el("p", {}, el("b", {}, "Liens : "), liens.join(" · ")));
+    return box;
+  }
+  function cahierJour(iso, notes) {
+    const w = weekOfDate(iso);
+    const off = dayOff(iso);
+    const blocks = off || !w ? [] : journeeBlocks(iso);
+    const seances = blocks.filter((b) => !b.pause);
+    const total = seances.reduce((a, b) => a + b.min, 0);
+    const sec = el("section", { class: "cj-jour" });
+    app(sec, el("header", { class: "cj-tete" },
+      el("img", { src: "img/teva-detoure.webp", alt: "" }),
+      el("div", { class: "cj-titres" }, el("div", { class: "cj-titre" }, "Cahier journal · Teva"), el("div", { class: "cj-date" }, cap(fmtJour(parseDate(iso), true)))),
+      el("div", { class: "cj-meta" }, w ? `Période ${w.pid.slice(1)} · semaine ${w.n}` : "Hors période", el("br"),
+        seances.length ? `${seances.length} séance${seances.length > 1 ? "s" : ""} · ${fmtDur(total)}` : "")));
+    (notes || []).forEach((n) => app(sec, el("p", { class: "cj-note-sem" }, n)));
+    if (!seances.length) {
+      app(sec, el("p", { class: "cj-rien" }, off ? `Pas de classe : ${off}.` : !w ? "Vacances : pas de classe ce jour-là." : "Aucune classe n'est prévue ce jour-là."));
+      return sec;
+    }
+    for (const b of blocks) {
+      if (b.pause) { app(sec, el("div", { class: "cj-pause" }, `${b.pause} · ${b.start} – ${b.end}`)); continue; }
+      const su = suiviOf(iso, b.v, b.start) || {};
+      const corps = el("div", { class: "cj-corps" });
+      if (b.exc) app(corps, el("p", { class: "cj-exc" }, "✏️ Changement pour cette semaine seulement"));
+      for (const id of b.ids) {
+        if (b.ids.length > 1) app(corps, el("p", { class: "cj-sous", style: { borderColor: COLOR[id] } }, id));
+        app(corps, cahierSeance(id, w));
+      }
+      app(sec, el("div", { class: "cj-bloc" },
+        el("div", { class: "cj-h", style: bandStyle(b.ids) }, el("b", {}, `${b.start}`), el("small", {}, b.end), el("span", { class: "cj-cl" }, b.ids.join(" + ")), el("small", {}, fmtDur(b.min))),
+        corps,
+        el("div", { class: "cj-bilan" },
+          el("p", { class: "cj-case" + (su.fait ? " on" : "") }, el("span", {}, su.fait ? "✓" : ""), "Séance faite"),
+          el("p", { class: "cj-obs" }, "Observations :"),
+          su.note ? el("p", { class: "cj-note" }, su.note) : null,
+          el("div", { class: "cj-lignes" }, el("i"), el("i")))));
+    }
+    return sec;
+  }
+  function imprimerCahier(isos, notes) {
+    const box = $("#cahier");
+    box.innerHTML = "";
+    isos.forEach((iso, i) => app(box, cahierJour(iso, i === 0 ? notes : null)));
+    app(box, el("p", { class: "cj-pied" }, `Imprimé le ${new Date().toLocaleDateString("fr-FR")} depuis le planning du locuteur d'anglais`));
+    document.body.classList.add("print-cahier");
+    let st = $("#cahier-page");
+    if (!st) { st = el("style", { id: "cahier-page" }); document.head.append(st); }
+    st.textContent = "@page { size: A4 portrait; margin: 9mm 11mm; }";
+    window.print();
+    // Sur iPad, l'impression ne bloque pas : on range au prochain appui sur la page
+    setTimeout(() => document.addEventListener("pointerdown", finCahier, { once: true, capture: true }), 500);
+  }
+  function finCahier() {
+    document.body.classList.remove("print-cahier");
+    const st = $("#cahier-page");
+    if (st) st.remove();
+    $("#cahier").innerHTML = "";
+  }
+  window.addEventListener("afterprint", () => { if (document.body.classList.contains("print-cahier")) setTimeout(finCahier, 0); });
+  $("#mj-print-day").addEventListener("click", () => imprimerCahier([mjDate || defaultJourneeDate()]));
+  $("#mj-print-week").addEventListener("click", () => {
+    const iso0 = mjDate || defaultJourneeDate();
+    const w = weekOfDate(iso0);
+    const wk = w && weeksOf(w.pid)[w.n - 1];
+    if (!wk) return toast("Pas de semaine de classe à imprimer pour ce jour-là.");
+    const jours = [], notes = [];
+    for (let i = 0; i < 5; i++) {
+      const iso = isoOf(wk.mon + i * DAY_MS);
+      if (!inPeriod(iso, w.pid)) continue;
+      const off = dayOff(iso);
+      if (off) { notes.push(`${cap(fmtJour(parseDate(iso)))} : pas de classe (${off}).`); continue; }
+      if (!journeeBlocks(iso).some((b) => !b.pause)) { notes.push(`${cap(fmtJour(parseDate(iso)))} : aucune classe prévue.`); continue; }
+      jours.push(iso);
+    }
+    if (!jours.length) return toast("Aucune classe cette semaine.");
+    imprimerCahier(jours, notes);
+  });
 
   function journeeFiche(b, w, inline) {
     const su = suiviOf(mjDate, b.v, b.start) || {};

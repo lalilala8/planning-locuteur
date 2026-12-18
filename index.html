@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-title" content="Teva">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#0f8e9f">
-  <link rel="stylesheet" href="css/coco.css?v=202612172358">
-  <link rel="stylesheet" href="css/style.css?v=202612172358">
+  <link rel="stylesheet" href="css/coco.css?v=202612180121">
+  <link rel="stylesheet" href="css/style.css?v=202612180121">
 </head>
 <body class="coco-page">
   <header class="barre">
@@ -83,6 +83,10 @@
           <button class="mj-arr" id="mj-next" type="button" aria-label="Jour de classe suivant">›</button>
         </div>
         <button class="btn" id="mj-today" type="button">Aujourd'hui</button>
+        <div class="mj-impr">
+          <button class="btn small" id="mj-print-day" type="button">🖨️ Imprimer la journée</button>
+          <button class="btn small" id="mj-print-week" type="button">🖨️ Imprimer la semaine</button>
+        </div>
       </div>
       <div class="mj-cols">
         <div class="mj-liste" id="mj-liste"></div>
@@ -191,8 +195,9 @@
 
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <script src="js/config.js?v=202612172358"></script>
-  <script src="js/data.js?v=202612172358"></script>
-  <script src="js/app.js?v=202612172358"></script>
+  <div id="cahier" class="cahier" aria-hidden="true"></div>
+  <script src="js/config.js?v=202612180121"></script>
+  <script src="js/data.js?v=202612180121"></script>
+  <script src="js/app.js?v=202612180121"></script>
 </body>
 </html>

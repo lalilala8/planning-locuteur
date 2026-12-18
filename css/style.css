@@ -456,6 +456,52 @@ body.vue-journee .hero { display: none; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
+/* ==========================================================================
+   Cahier journal imprimable (Ma journée → Imprimer la journée / la semaine)
+   ========================================================================== */
+.mj-impr { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; justify-content: flex-end; }
+.mj-impr .btn { margin: 0 0 4px; }
+.cahier { display: none; }
+@media print {
+  body.print-cahier { background: #fff !important; font-size: 10pt; line-height: 1.3; }
+  body.print-cahier > *:not(.cahier) { display: none !important; }
+  body.print-cahier .cahier { display: block; font-family: var(--font-texte); color: #1d2744; }
+  .cj-jour { break-after: page; }
+  .cj-jour:last-of-type { break-after: auto; }
+  .cj-tete { display: flex; align-items: center; gap: 4mm; border-bottom: 0.7mm solid var(--lagon); padding-bottom: 2mm; margin-bottom: 2mm; }
+  .cj-tete img { width: 13mm; height: 13mm; object-fit: cover; object-position: top; border-radius: 50%; border: 0.6mm solid var(--lagon); background: var(--lagon-clair); }
+  .cj-titres { flex: 1; }
+  .cj-titre { font: 400 11pt var(--font-titre); color: var(--lagon-texte); }
+  .cj-date { font: 400 17pt/1.05 var(--font-titre); }
+  .cj-meta { text-align: right; font-size: 10pt; color: #4a5470; line-height: 1.4; }
+  .cj-note-sem { margin: 0 0 2mm; padding: 1.5mm 3mm; background: #fff4dc; border-radius: 2mm; font-size: 9.5pt; }
+  .cj-rien { margin: 10mm 0; text-align: center; font: 600 14pt var(--font-texte); color: #4a5470; }
+  .cj-pause { margin: 1.2mm 0; padding: 0.6mm; text-align: center; background: #eef1f3; border-radius: 1.5mm; font-size: 9pt; font-weight: 600; color: #4a5470; }
+  .cj-bloc { display: grid; grid-template-columns: 24mm minmax(0, 1fr) 50mm; border: 0.4mm solid #9fb3bf; border-radius: 2.5mm; overflow: hidden; margin: 1.2mm 0; break-inside: avoid; }
+  .cj-h { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2mm 1mm; gap: 0.6mm; }
+  .cj-h b { font-size: 12pt; }
+  .cj-h small { font-size: 8.5pt; }
+  .cj-h .cj-cl { font: 700 13pt/1.1 var(--font-texte); margin: 1mm 0; }
+  .cj-corps { padding: 1.6mm 3mm; border-left: 0.4mm solid #9fb3bf; border-right: 0.4mm solid #9fb3bf; }
+  .cj-corps p { margin: 0 0 1mm; }
+  .cj-corps ol { margin: 0 0 1mm; padding-left: 5mm; }
+  .cj-corps li { margin: 0.4mm 0; }
+  .cj-theme { font-weight: 700; font-size: 11.5pt; }
+  .cj-label { margin-bottom: 0.3mm !important; }
+  .cj-vide { font-style: italic; color: #6b7591; }
+  .cj-exc { font-weight: 600; font-size: 9pt; }
+  .cj-sous { font-weight: 700; border-left: 1.5mm solid; padding-left: 2mm; margin-top: 1.5mm !important; }
+  .cj-bilan { padding: 1.6mm 3mm; font-size: 9pt; }
+  .cj-bilan p { margin: 0 0 1mm; }
+  .cj-case { display: flex; align-items: center; gap: 2mm; font-weight: 700; }
+  .cj-case span { width: 4.5mm; height: 4.5mm; border: 0.5mm solid #1d2744; border-radius: 1mm; display: grid; place-items: center; font-size: 9pt; }
+  .cj-case.on span { background: #2f7d4f; border-color: #2f7d4f; color: #fff; }
+  .cj-obs { color: #4a5470; }
+  .cj-note { font-style: italic; }
+  .cj-lignes i { display: block; height: 5.6mm; border-bottom: 0.3mm dotted #8a94a8; }
+  .cj-pied { margin-top: 3mm; text-align: right; font-size: 8pt; color: #8a94a8; }
+}
+
 /* Téléphone : 5 onglets sur une ligne, sélecteur de jour pleine largeur */
 @media (max-width: 520px) {
   .barre .coco-onglet { font-size: 13.5px; gap: 2px; }
@@ -464,6 +510,8 @@ body.vue-journee .hero { display: none; }
   .mj-av { width: 52px; height: 52px; }
   .mj-jour { flex: 1 1 100%; }
   .mj-top > .btn { flex: 1 1 100%; }
+  .mj-impr { flex-wrap: nowrap; }
+  .mj-impr .btn { flex: 1 1 0; padding-left: 6px; padding-right: 6px; font-size: 12.5px; white-space: nowrap; }
   .mj-cl { width: 78px; font-size: 15px; }
   .ws-info { margin-left: 0; width: 100%; }
   .week-sel .ws-lbl { flex: 1; min-width: 0; }
