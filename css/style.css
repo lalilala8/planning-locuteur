@@ -162,7 +162,7 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .kpi-label { color: var(--encre-douce); font-size: 14px; margin-top: 2px; }
 .kpi .jauge { height: 10px; max-width: 200px; margin: 5px auto 3px; border: 2px solid var(--lagon); border-radius: 999px; background: var(--carte); overflow: hidden; }
 .kpi .jauge i { display: block; height: 100%; background: var(--lagon); border-radius: 999px; }
-.col-prog { min-width: 190px; }
+.col-prog { min-width: 230px; }
 .prog { display: flex; align-items: center; gap: 10px; }
 .prog .num { min-width: 64px; text-align: right; }
 #decompte th:not(:first-child), #decompte td:not(:first-child),
@@ -172,6 +172,8 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .bar .fill { height: 100%; background: var(--soutien); }
 .bar .fill.full { background: var(--reussite); }
 .bar .fill.over { background: var(--maths); }
+.prog .pct { min-width: 42px; text-align: left; font-size: 15px; font-weight: 600; color: var(--encre); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prog .pct.full { color: var(--reussite); } .prog .pct.over { color: var(--maths); }
 .badge { display: inline-block; padding: 4px 10px; border-radius: var(--arrondi-pilule); font: 600 14px/1 var(--font-texte); white-space: nowrap; border: 2px solid; }
 .badge.todo { background: var(--soutien-clair); color: var(--soutien-fonce); border-color: var(--soutien); }
 .badge.full { background: var(--reussite-clair); color: var(--reussite); border-color: var(--reussite); }
@@ -373,6 +375,14 @@ body.vue-journee .hero { display: none; }
 .se-f.wide { grid-column: 1 / -1; }
 .se-f input, .se-f textarea, .se-lien input { width: 100%; min-height: 44px; border: 2px solid var(--papier-grille); border-radius: var(--arrondi-petit); padding: 9px 12px; font: 400 16px/1.35 var(--font-texte); color: var(--encre); background: #fff; }
 .se-f textarea { resize: vertical; }
+/* Modalités d'intervention : cases à cocher en pastilles (faciles à toucher sur iPad) */
+.se-f > span small { font-weight: 400; color: var(--encre-douce); }
+.se-mods-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+.se-mod { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px 6px 10px; border: 2px solid var(--papier-grille); border-radius: 999px; background: #fff; cursor: pointer; font: 400 15px/1.25 var(--font-texte); color: var(--encre); user-select: none; }
+.se-f .se-mod input { width: 20px; min-height: 0; height: 20px; margin: 0; padding: 0; flex: none; accent-color: var(--lagon); }
+.se-mod:has(input:checked) { border-color: var(--lagon); background: var(--lagon-clair); font-weight: 600; }
+.se-mod:has(input:focus-visible) { outline: 3px solid var(--lagon); outline-offset: 2px; }
+.voc.mods span { background: var(--lagon-clair); border-color: var(--lagon); }
 .se-liens { display: flex; flex-direction: column; gap: 8px; }
 .se-lien { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 44px; gap: 8px; }
 .se-suppr { border: 2px solid var(--papier-grille); border-radius: var(--arrondi-petit); background: #fff; color: var(--encre-douce); cursor: pointer; font-weight: 700; }

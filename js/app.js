@@ -1040,7 +1040,7 @@
           "tr",
           {},
           el("td", {}, swatch(c.id), c.id),
-          el("td", { class: "col-prog" }, el("div", { class: "prog" }, el("span", { class: "num" }, fmtDur(pc.total)), el("div", { class: "bar" }, el("div", { class: "fill " + pc.status, style: { width: pct + "%" } })))),
+          el("td", { class: "col-prog" }, el("div", { class: "prog" }, el("span", { class: "num" }, fmtDur(pc.total)), el("div", { class: "bar" }, el("div", { class: "fill " + pc.status, style: { width: pct + "%" } })), el("span", { class: "pct " + pc.status }, (yt.quotaMin ? Math.round((pc.total / yt.quotaMin) * 100) : 0) + " %"))),
           el("td", { class: "num" }, fmtDur(pc.remaining)),
           el("td", {}, el("span", { class: "badge " + pc.status }, STATUS_LABEL[pc.status])),
           el("td", { class: "num" }, fmtDur(pc.avgWeek)),
@@ -1248,7 +1248,17 @@
   const WEEK_MS = 7 * DAY_MS;
   const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-  const SEANCE_FIELDS = ["theme", "vocab", "deroule", "materiel", "liens"];
+  const SEANCE_FIELDS = ["theme", "modalites", "vocab", "deroule", "materiel", "liens"];
+  // Modalités d'intervention (plusieurs choix possibles) : code enregistré -> libellé affiché
+  const MODALITES = [
+    ["tandem", "Enseignement en tandem"],
+    ["assiste", "L'un enseigne, l'autre assiste"],
+    ["aide", "Aide conjointe aux élèves"],
+    ["observe", "L'un anime, l'autre observe"],
+    ["ateliers", "Enseignement en ateliers"],
+    ["groupes", "Prise en charge de groupes différenciés"],
+    ["parallele", "Enseignement parallèle"],
+  ];
   // Une clé Firebase ne peut pas contenir « / » (CM1/CM2)
   const classKey = (id) => String(id).replace(/[\/.#$\[\]]/g, "-");
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -1353,7 +1363,10 @@
     return (((state.seances || {})[classKey(clsId)] || {})[pid] || {})["w" + n] || null;
   }
   const liensOf = (s) => Object.values((s && s.liens) || {}).filter((l) => l && (l.u || l.t));
-  const seanceFilled = (s) => !!(s && (s.theme || s.vocab || s.deroule || s.materiel || liensOf(s).length));
+  const modCodes = (s) => Object.values((s && s.modalites) || {});
+  /** Libellés des modalités cochées, dans l'ordre de la liste */
+  const modalitesOf = (s) => { const v = modCodes(s); return MODALITES.filter(([k]) => v.includes(k)).map(([, l]) => l); };
+  const seanceFilled = (s) => !!(s && (s.theme || s.vocab || s.deroule || s.materiel || liensOf(s).length || modalitesOf(s).length));
   const progOf = (clsId, pid) => ((state.progs || {})[classKey(clsId)] || {})[pid] || "";
 
   function safeUrl(u) {
@@ -1416,6 +1429,8 @@
     }
     const bloc = (titre, ...contenu) => app(wrap, el("div", { class: "bloc" }, el("h4", {}, titre), ...contenu));
     if (s.theme) bloc("Thème / objectif", el("p", { class: "theme" }, s.theme));
+    const mods = modalitesOf(s);
+    if (mods.length) bloc("Modalités d'intervention", el("div", { class: "voc mods" }, mods.map((x) => el("span", {}, x))));
     if (s.vocab) bloc("Vocabulaire ou structures", el("div", { class: "voc" }, splitVocab(s.vocab).map((x) => el("span", {}, x))));
     if (s.deroule) bloc("Déroulé de cette semaine", el("ol", {}, s.deroule.split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean).map((x) => el("li", {}, x))));
     if (s.materiel) bloc("Matériel", el("p", {}, s.materiel));
@@ -1768,6 +1783,8 @@
       return box;
     }
     if (s.theme) app(box, el("p", { class: "cj-theme" }, s.theme));
+    const mods = modalitesOf(s);
+    if (mods.length) app(box, el("p", {}, el("b", {}, "Modalités : "), mods.join(" · ")));
     if (s.vocab) app(box, el("p", {}, el("b", {}, "Vocabulaire ou structures : "), splitVocab(s.vocab).join(" · ")));
     const etapes = String(s.deroule || "").split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
     if (etapes.length) app(box, el("p", { class: "cj-label" }, el("b", {}, "Déroulé de cette semaine :")), el("ol", {}, etapes.map((x) => el("li", {}, x))));
@@ -1964,10 +1981,23 @@
       input.addEventListener("change", () => save(field, input.value.trim()));
       return el("label", { class: "se-f" + (opts.wide ? " wide" : "") }, el("span", {}, label), input);
     };
+    function modalitesChoix() {
+      const coches = new Set(modCodes(s));
+      const choix = el("div", { class: "se-mods-choix" });
+      for (const [k, l] of MODALITES) {
+        const cb = el("input", { type: "checkbox", value: k });
+        cb.checked = coches.has(k);
+        cb.addEventListener("change", () => save("modalites", [...choix.querySelectorAll("input:checked")].map((x) => x.value)));
+        app(choix, el("label", { class: "se-mod" }, cb, el("span", {}, l)));
+      }
+      return el("div", { class: "se-f wide se-mods", role: "group", "aria-label": "Modalités d'intervention" },
+        el("span", {}, "Modalités d'intervention ", el("small", {}, "(plusieurs choix possibles)")), choix);
+    }
     const body = el("div", { class: "se-sem-b" });
     app(body, 
       champ("theme", "Thème / objectif", { ph: "Ex. : Colours · nommer 6 couleurs" }),
       champ("vocab", "Vocabulaire ou structures", { ph: "Séparez par des virgules : red, blue, What colour is it?" }),
+      modalitesChoix(),
       champ("deroule", "Déroulé de cette semaine (valable pour toutes les séances de la semaine)", { multi: true, wide: true, rows: 5, ph: "Une étape par ligne, par exemple :\nRituel : Hello song + météo (5 min)\nFlashcards couleurs (10 min)" }),
       champ("materiel", "Matériel", { ph: "Ex. : flashcards, enceinte, fiche coloriage" })
     );
