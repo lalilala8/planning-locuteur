@@ -17,6 +17,8 @@ La période 1 est déjà remplie avec les données du fichier Excel.
 
 Astuce iPad : dans Safari, bouton Partager → « Sur l'écran d'accueil ». Le site s'ouvre alors comme une application, directement sur « Ma journée ».
 
+**Notifications « créneau libre »** : la 🔔 en haut à droite permet à chacun·e d'être prévenu·e sur son téléphone quand un créneau se libère (séance effacée pour une semaine, ou case vidée dans le planning habituel ; rien quand Teva est indisponible). Toucher la notification ouvre le planning sur la bonne semaine, le créneau libre entouré en vert : un toucher sur la case permet de le prendre « cette semaine seulement ». Sur iPhone/iPad, il faut ouvrir le site depuis son icône de l'écran d'accueil (iOS 16.4 ou plus). La notification arrive en général 10 à 20 minutes après.
+
 ⚠️ Le site est accessible à toute personne qui a le lien : n'y mettez aucune information personnelle sur les élèves.
 
 ## Activer le planning partagé (à faire une seule fois, ~10 minutes)
@@ -47,6 +49,12 @@ Les modifications de chacun apparaissent alors en direct chez tout le monde.
 
 > ⚠️ Toute personne qui a le lien du site peut modifier le planning : ne le partagez qu'avec l'équipe.
 > Pensez à faire de temps en temps un **Exporter en Excel** pour garder une sauvegarde.
+
+## Notifications : comment ça marche
+
+Un « veilleur » ([`veilleur/veilleur.mjs`](veilleur/veilleur.mjs)) est lancé toutes les 10 minutes environ par GitHub Actions ([`.github/workflows/notifications.yml`](.github/workflows/notifications.yml)). Il compare la base avec ce qu'il a vu la fois précédente (noté sous `notif` dans la base), puis envoie les notifications aux appareils abonnés (`abonnements`). La personne qui a libéré le créneau n'est pas prévenue.
+
+À faire une seule fois : dans le dépôt GitHub, **Settings → Secrets and variables → Actions → New repository secret**, nom `VAPID_PRIVATE_KEY`, valeur = la clé privée qui va avec la clé publique `vapidPublicKey` de `js/config.js`. Pour vérifier : onglet **Actions** → « Notifications créneaux libres » → **Run workflow**.
 
 ## L'année prochaine
 

@@ -13,4 +13,7 @@ window.PLANNING_CONFIG = {
 
   // Nom de l'espace dans la base (changez-le pour repartir d'un planning vierge, ex. l'an prochain)
   espace: "planning-locuteur-2027",
+
+  // Clé publique des notifications (la clé privée correspondante est un secret GitHub : VAPID_PRIVATE_KEY)
+  vapidPublicKey: "BPhzvJBHx8son_mmxPVhd70XVjzMUFoEQU7tKJcyRk9aqbhpFWZWWt3r7Zgi0kji8R2B62RKvccAYhypNM4TMdM",
 };

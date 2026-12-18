@@ -76,6 +76,30 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 48px; }
 .btn.efface:hover:not(:disabled) { background: var(--maths-clair, #fde3e4); }
 .btn.ghost { --c-fonce: var(--trait); --c-texte: var(--encre-douce); }
 .btn.small { min-height: 38px; padding: 0 12px; font-size: 15px; }
+/* Cloche des notifications */
+.cloche { position: relative; width: 44px; height: 44px; flex: none; border-radius: 50%; border: var(--bord) solid var(--lagon); background: var(--carte); font-size: 19px; line-height: 1; cursor: pointer; box-shadow: 0 3px 0 var(--lagon-fonce); display: grid; place-items: center; padding: 0; }
+.cloche:hover { background: var(--lagon-clair); }
+.cloche.on { background: var(--lagon-clair); }
+.cloche i { position: absolute; top: -2px; right: -2px; width: 13px; height: 13px; border-radius: 50%; background: #16a06a; border: 2px solid #fff; }
+.cloche i[hidden] { display: none; }
+#notif-dialog { max-width: 440px; }
+.nt-inter { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: var(--bord) solid var(--papier-grille); background: #fff; border-radius: 16px; padding: 12px 14px; cursor: pointer; font-family: var(--font-texte); margin-bottom: 12px; }
+.nt-inter.on { border-color: var(--lagon); background: var(--lagon-clair); }
+.nt-txt { flex: 1; }
+.nt-txt b { display: block; font: 700 17px/1.25 var(--font-texte); color: var(--encre); }
+.nt-txt small { font-size: 14px; color: var(--encre-douce); }
+.nt-inter.on .nt-txt small { color: var(--lagon-texte); font-weight: 600; }
+.nt-sw { flex: none; width: 54px; height: 32px; border-radius: 32px; background: #c5ccd6; position: relative; transition: background .2s; }
+.nt-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .2s; }
+.nt-inter.on .nt-sw { background: #16a06a; }
+.nt-inter.on .nt-sw::after { left: 25px; }
+.nt-inter:focus-visible { outline: 3px solid var(--lagon); outline-offset: 2px; }
+dialog .nt-aide { font-size: 15px; margin: 0 0 10px; }
+dialog .nt-aide small { font-size: 13.5px; }
+.nt-etapes { margin: 0 0 10px; padding-left: 22px; font-size: 15.5px; color: var(--encre); }
+.nt-etapes li { margin: 6px 0; }
+.nt-essai { margin: 2px 0 10px; }
+@media print { .cloche { display: none !important; } }
 .barre-droite .btn.small { border-radius: var(--arrondi-pilule); --c-fonce: var(--encre); --c-texte: var(--encre); }
 
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
@@ -423,6 +447,15 @@ body.vue-journee .hero { display: none; }
 
 .exc-bandeau { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--carte); border: var(--bord) solid var(--encre); border-radius: var(--arrondi); padding: 10px 14px; margin: 0 0 12px; box-shadow: 0 3px 0 var(--encre); }
 .exc-bandeau[hidden] { display: none; }
+/* Bandeau ouvert depuis une notification « créneau libre » */
+.lien-bandeau { display: flex; gap: 12px; align-items: center; background: #fff; border: var(--bord) solid #16a06a; border-radius: var(--arrondi); padding: 10px 14px; margin: 0 0 12px; box-shadow: 0 3px 0 #11603e; font-size: 16px; color: var(--encre); }
+.lien-bandeau[hidden] { display: none; }
+.lien-bandeau > span { flex: 1; }
+.lien-bandeau.libre b { color: #11603e; }
+.lien-bandeau.pris { border-color: var(--encre-douce); box-shadow: 0 3px 0 var(--encre-douce); }
+.lien-bandeau .lb-x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--papier-grille); background: #fff; color: var(--encre-douce); font-weight: 700; cursor: pointer; }
+.grid td.slot.lien-libre { outline: 3px dashed #16a06a; outline-offset: -3px; background: #e8f7ef !important; box-shadow: 0 0 0 3px rgba(22, 160, 106, .25) inset; animation: lienPulse 1.6s ease-in-out 3; }
+@keyframes lienPulse { 50% { background: #c6ecd8; } }
 .exc-bandeau .ico { font-size: 22px; }
 .exc-bandeau .tx { flex: 1; min-width: 260px; font-size: 15px; color: var(--encre); }
 .exc-bandeau ul { margin: 4px 0 0; padding-left: 18px; }

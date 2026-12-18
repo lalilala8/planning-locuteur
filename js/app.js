@@ -381,7 +381,7 @@
           return;
         }
         state = data || {};
-        if (!premiereDonnee) { premiereDonnee = true; jourAligne = null; alignToday(); }
+        if (!premiereDonnee) { premiereDonnee = true; jourAligne = null; alignToday(); setTimeout(majCloche, 0); if (lienLibre) defilerVersLien(); }
       } else applyAt(path, data);
       normalize();
       if (!pendingWrites) setSync("ok");
@@ -614,7 +614,7 @@
           const td = el(
             "td",
             {
-              class: "slot" + (v ? " filled" : "") + (multi ? " multi" : "") + (exc ? " exc" + (retire ? " retire" : "") + (excFirst(key, r, c) ? " exc-first" : "") : "") + (v === UNAVAILABLE.id ? " unavailable" : "") + (selection.has(key) ? " selected" : "") + (wd[c].off ? " off" : ""),
+              class: "slot" + (v ? " filled" : "") + (multi ? " multi" : "") + (exc ? " exc" + (retire ? " retire" : "") + (excFirst(key, r, c) ? " exc-first" : "") : "") + (v === UNAVAILABLE.id ? " unavailable" : "") + (selection.has(key) ? " selected" : "") + (wd[c].off ? " off" : "") + (lienCases.has(key) ? " lien-libre" : ""),
               "data-key": key,
               "data-r": r,
               "data-c": c,
@@ -687,6 +687,7 @@
     renderPeriodTabs();
     renderWeekSel();
     renderExcBanner();
+    renderLienBandeau();
     renderGrid();
     renderRecap();
   }
@@ -774,6 +775,8 @@
   const picker = $("#picker");
   function openPicker(td) {
     if (!td) return;
+    // Créneau libre annoncé par une notification : un toucher prend tout le bloc
+    if (selection.size === 1 && lienCases.has(td.dataset.key)) { selection = new Set(lienCases); paintSelection(); }
     const yt = yearTotals();
     const keys = [...selection];
     const cells = FILLABLE.filter((f) => selection.has(f.key));
@@ -1321,6 +1324,7 @@
   // --- Se caler sur aujourd'hui (à l'ouverture, et au retour sur le site un autre jour) ---
   let jourAligne = null; // jour sur lequel la vue est calée
   let periodeDuLien = null; // période demandée dans le lien (#planning/P3), respectée à l'ouverture
+  let semaineDuLien = null; // semaine demandée (#planning/P1/4/jeu-1000, lien d'une notification)
   function alignToday() {
     const today = todayIso();
     if (jourAligne === today) return false;
@@ -1329,7 +1333,7 @@
     const t = targetWeek(today);
     if (ouverture && periodeDuLien) {
       currentPeriod = periodeDuLien;
-      currentWeek = defaultWeek(currentPeriod);
+      currentWeek = semaineDuLien && semaineDuLien <= weeksOf(currentPeriod).length ? semaineDuLien : defaultWeek(currentPeriod);
     } else {
       currentPeriod = t.pid;
       currentWeek = t.n;
@@ -2076,6 +2080,160 @@
   });
 
   // ---------------------------------------------------------------------------
+  // Notifications « créneau libre » (envoyées par le veilleur GitHub, voir veilleur/)
+  // ---------------------------------------------------------------------------
+  const LS_NOTIF = "planning-locuteur:notif";
+  const APPAREIL_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const ECRAN_ACCUEIL = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const PUSH_POSSIBLE = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  let notifActive = false;
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").then(() => majCloche()).catch(() => {});
+    navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "ouvrir") ouvrirLien(e.data.hash); });
+  }
+  function cleVapid(b64) {
+    const s = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  }
+  async function idAbonnement(endpoint) {
+    const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint));
+    return [...new Uint8Array(h)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  async function monAbonnement() {
+    if (!PUSH_POSSIBLE) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  const typeAppareil = () => (APPAREIL_IOS ? "iPhone / iPad" : /Android/i.test(navigator.userAgent) ? "Android" : "Ordinateur");
+  function enregistrerAbonnement(sub, id) {
+    const j = sub.toJSON();
+    write({ [`abonnements/${id}`]: { endpoint: j.endpoint, keys: j.keys, nom: myName() || "", appareil: typeAppareil(), at: Date.now() } });
+    localStorage.setItem(LS_NOTIF, id);
+  }
+  async function majCloche() {
+    const sub = await monAbonnement().catch(() => null);
+    notifActive = !!sub && Notification.permission === "granted";
+    $("#cloche i").hidden = !notifActive;
+    $("#cloche").classList.toggle("on", notifActive);
+    // Réparation discrète : abonnement présent sur l'appareil mais absent de la base (ou nom changé)
+    if (notifActive && loaded && REMOTE) {
+      const id = await idAbonnement(sub.endpoint);
+      const a = (state.abonnements || {})[id];
+      if (!a || (myName() && a.nom !== myName())) enregistrerAbonnement(sub, id);
+    }
+  }
+  async function activerNotif() {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      toast(perm === "denied" ? "Notifications refusées : vous pouvez les réautoriser dans les réglages du téléphone." : "Notifications non activées.");
+      return renderNotif();
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cleVapid(CFG.vapidPublicKey) }));
+      enregistrerAbonnement(sub, await idAbonnement(sub.endpoint));
+      toast("🔔 C'est activé : vous serez prévenu·e sur cet appareil.");
+    } catch (e) {
+      toast("L'activation n'a pas fonctionné sur cet appareil. Réessayez dans un instant.");
+    }
+    await majCloche();
+    renderNotif();
+  }
+  async function desactiverNotif() {
+    const sub = await monAbonnement().catch(() => null);
+    if (sub) {
+      write({ [`abonnements/${await idAbonnement(sub.endpoint)}`]: null });
+      await sub.unsubscribe().catch(() => {});
+    }
+    localStorage.removeItem(LS_NOTIF);
+    toast("Notifications désactivées sur cet appareil.");
+    await majCloche();
+    renderNotif();
+  }
+  async function notifEssai() {
+    const reg = await navigator.serviceWorker.ready;
+    reg.showNotification("Essai réussi 🎉", { body: "C'est ici que vous serez prévenu·e quand un créneau se libère.", icon: "img/icone-192.png", tag: "essai" });
+  }
+  function renderNotif() {
+    const box = $("#notif-corps");
+    box.innerHTML = "";
+    const aide = (...t) => el("p", { class: "nt-aide" }, ...t);
+    if (!REMOTE || !CFG.vapidPublicKey) return app(box, aide("Les notifications ne sont pas disponibles en mode local."));
+    if (APPAREIL_IOS && !ECRAN_ACCUEIL)
+      return app(box,
+        aide("Sur iPhone et iPad, les notifications ne marchent que si le site est ouvert depuis son icône sur l'écran d'accueil :"),
+        el("ol", { class: "nt-etapes" },
+          el("li", {}, "Dans Safari, touchez le bouton ", el("b", {}, "Partager"), " (le carré avec une flèche)."),
+          el("li", {}, "Choisissez ", el("b", {}, "« Sur l'écran d'accueil »"), ", puis ", el("b", {}, "Ajouter"), "."),
+          el("li", {}, "Ouvrez le site depuis la nouvelle icône Teva et touchez de nouveau la 🔔.")),
+        aide(el("small", {}, "Il faut iOS 16.4 ou plus récent.")));
+    if (!PUSH_POSSIBLE) return app(box, aide("Ce navigateur ne permet pas les notifications. Sur Android, utilisez Chrome ; sur iPhone, Safari depuis l'écran d'accueil."));
+    if (Notification.permission === "denied")
+      return app(box, aide("Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du téléphone (Réglages → Notifications → Teva, ou réglages du navigateur), puis revenez ici."));
+    const inter = el("button", { class: "nt-inter" + (notifActive ? " on" : ""), type: "button", role: "switch", "aria-checked": String(notifActive),
+      onclick: () => (notifActive ? desactiverNotif() : activerNotif()) },
+      el("span", { class: "nt-txt" }, el("b", {}, "Me prévenir quand un créneau se libère"), el("small", {}, notifActive ? "Activé sur cet appareil" : "Désactivé sur cet appareil")),
+      el("span", { class: "nt-sw", "aria-hidden": "true" }));
+    app(box, inter,
+      aide("Vous recevrez une notification à chaque créneau libéré : séance effacée pour une semaine, ou case vidée dans le planning habituel. Rien quand Teva est indisponible."),
+      aide(el("small", {}, "La notification arrive en général 10 à 20 minutes après. Chaque appareil s'active séparément.")));
+    if (notifActive) app(box, el("button", { class: "btn small nt-essai", type: "button", onclick: notifEssai }, "Afficher une notification d'essai"));
+    const nb = Object.keys(state.abonnements || {}).length;
+    if (nb) app(box, aide(el("small", {}, `${nb} appareil${nb > 1 ? "s" : ""} abonné${nb > 1 ? "s" : ""} dans l'équipe.`)));
+  }
+  $("#cloche").addEventListener("click", async () => {
+    await majCloche();
+    renderNotif();
+    $("#notif-dialog").showModal();
+  });
+
+  // Lien d'une notification : #planning/P1/4/jeu-1000 -> période, semaine et créneau entouré en vert
+  let lienLibre = null;
+  let lienCases = new Set();
+  function ouvrirLien(hash) {
+    const [view, pid, sem, cle] = String(hash || "").replace("#", "").split("/");
+    if (view !== "planning" || !PERIOD_IDS.includes(pid)) return showView(["journee", "seances", "decompte", "calendrier"].includes(view) ? view : "planning");
+    if (typeof closePicker === "function" && !picker.hidden) closePicker();
+    currentPeriod = pid;
+    const n = +sem;
+    if (n > 0 && n <= weeksOf(pid).length) currentWeek = n;
+    lienLibre = n > 0 && cle ? { pid, n, key: cle } : null;
+    showView("planning");
+    defilerVersLien();
+  }
+  function defilerVersLien() {
+    setTimeout(() => {
+      const td = document.querySelector("#grid td.lien-libre") || (!$("#lien-bandeau").hidden && $("#lien-bandeau"));
+      if (td) td.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
+  }
+  function renderLienBandeau() {
+    const box = $("#lien-bandeau");
+    box.innerHTML = "";
+    lienCases = new Set();
+    const L = lienLibre;
+    if (!L || L.pid !== currentPeriod || L.n !== currentWeek) return (box.hidden = true);
+    const g = excGroups(L.pid, L.n).find((x) => x.keys.includes(L.key));
+    const f = FILLABLE_BY_KEY.get(L.key);
+    const quand = g ? `${fmtJour(parseDate(g.iso))}, ${g.start} – ${g.end}` : f ? `${DAYS[f.c].label} ${f.row.start}` : "";
+    let txt, cls;
+    if (g && g.retire) {
+      g.keys.forEach((k) => lienCases.add(k));
+      cls = "libre";
+      txt = [el("b", {}, "🔔 Créneau libre"), ` ${quand}${g.base ? ` (${g.base} annule)` : ""}. Touchez la case verte pour le prendre.`];
+    } else if (g) {
+      cls = "pris";
+      txt = g.by && g.by === myName() ? ["✅ ", el("b", {}, "C'est réservé"), ` : ${excTexte(g)} (${quand}).`] : [el("b", {}, "Déjà repris"), ` : ${excTexte(g)} (${quand}).`];
+    } else {
+      cls = "pris";
+      txt = [el("b", {}, "Ce créneau n'est plus libre"), ` (${quand}) : l'annulation a été retirée.`];
+    }
+    box.className = "lien-bandeau " + cls;
+    app(box, el("span", {}, ...txt), el("button", { class: "lb-x", type: "button", "aria-label": "Fermer", onclick: () => { lienLibre = null; renderPlanning(); } }, "✕"));
+    box.hidden = false;
+  }
+
+  // ---------------------------------------------------------------------------
   // Rendu global et démarrage
   // ---------------------------------------------------------------------------
   function renderAll() {
@@ -2088,9 +2246,13 @@
   }
 
   function init() {
-    const [view, period] = location.hash.replace("#", "").split("/");
+    const [view, period, sem, cle] = location.hash.replace("#", "").split("/");
     if (["planning", "journee", "seances", "decompte", "calendrier"].includes(view)) currentView = view;
     if (PERIOD_IDS.includes(period)) periodeDuLien = period;
+    if (periodeDuLien && +sem > 0) {
+      semaineDuLien = +sem;
+      if (cle) lienLibre = { pid: period, n: +sem, key: cle };
+    }
     alignToday();
     showView(currentView);
     updateWho();

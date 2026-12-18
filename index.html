@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-title" content="Teva">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#0f8e9f">
-  <link rel="stylesheet" href="css/coco.css?v=202612180145">
-  <link rel="stylesheet" href="css/style.css?v=202612180145">
+  <link rel="stylesheet" href="css/coco.css?v=202612180202">
+  <link rel="stylesheet" href="css/style.css?v=202612180202">
 </head>
 <body class="coco-page">
   <header class="barre">
@@ -28,6 +28,7 @@
     <div class="barre-droite">
       <span id="sync" class="sync" title="État de la synchronisation">…</span>
       <button id="who" class="btn small" type="button" title="Changer de nom">Vous : —</button>
+      <button id="cloche" class="cloche" type="button" title="Notifications : être prévenu·e quand un créneau se libère" aria-label="Notifications">🔔<i hidden></i></button>
     </div>
   </header>
 
@@ -56,6 +57,7 @@
       </div>
 
       <div class="week-sel" id="week-sel"></div>
+      <div class="lien-bandeau" id="lien-bandeau" hidden></div>
       <div class="exc-bandeau" id="exc-bandeau" hidden></div>
 
       <div class="planning-layout">
@@ -193,11 +195,22 @@
     </form>
   </dialog>
 
+  <!-- Notifications « créneau libre » -->
+  <dialog id="notif-dialog">
+    <form method="dialog">
+      <h3>🔔 Notifications</h3>
+      <div id="notif-corps"></div>
+      <div class="dialog-actions">
+        <button class="btn primary" value="ok">Fermer</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" hidden role="status"></div>
 
   <div id="cahier" class="cahier" aria-hidden="true"></div>
-  <script src="js/config.js?v=202612180145"></script>
-  <script src="js/data.js?v=202612180145"></script>
-  <script src="js/app.js?v=202612180145"></script>
+  <script src="js/config.js?v=202612180202"></script>
+  <script src="js/data.js?v=202612180202"></script>
+  <script src="js/app.js?v=202612180202"></script>
 </body>
 </html>

@@ -1,0 +1,9 @@
+{
+  "name": "veilleur-planning-locuteur",
+  "private": true,
+  "type": "module",
+  "description": "Envoie une notification quand un créneau se libère (lancé par GitHub Actions)",
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}
