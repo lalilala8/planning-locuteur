@@ -1007,7 +1007,6 @@
     if (currentView !== "planning") showView("planning");
     window.print();
   });
-  $("#btn-export").addEventListener("click", exportExcel);
 
   // ---------------------------------------------------------------------------
   // Vue Décompte
@@ -1168,91 +1167,6 @@
     const id = "h" + Date.now().toString(36);
     write({ [`settings/holidays/${id}`]: { date: "", label: "", exclude: true } });
   });
-
-  // ---------------------------------------------------------------------------
-  // Export Excel (SheetJS, chargé uniquement au moment de l'export)
-  // ---------------------------------------------------------------------------
-  function loadSheetJS() {
-    if (window.XLSX) return Promise.resolve();
-    return new Promise((ok, ko) => {
-      const s = document.createElement("script");
-      s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
-      s.onload = ok;
-      s.onerror = () => ko(new Error("load"));
-      document.head.append(s);
-    });
-  }
-  async function exportExcel() {
-    try {
-      await loadSheetJS();
-    } catch (e) {
-      toast("Impossible de charger l'outil d'export (connexion internet ?).");
-      return;
-    }
-    const X = window.XLSX;
-    const wb = X.utils.book_new();
-    const yt = yearTotals();
-    const s = settings();
-
-    const dec = [["Décompte annuel des heures d'anglais par classe"], [], ["Quota annuel par classe", fmtDur(yt.quotaMin)], ["Capacité du locuteur sur l'année", fmtDur(yt.capacity)], [], ["Classe", "Programmé", "Reste", "État", "Moy. / semaine", ...PERIOD_IDS]];
-    for (const c of CLASSES) {
-      const pc = yt.perClass[c.id];
-      dec.push([c.id, fmtDur(pc.total), fmtDur(pc.remaining), STATUS_LABEL[pc.status], fmtDur(pc.avgWeek), ...PERIOD_IDS.map((p) => fmtDur(pc.byPeriod[p]))]);
-    }
-    const wsD = X.utils.aoa_to_sheet(dec);
-    wsD["!cols"] = [{ wch: 34 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, ...PERIOD_IDS.map(() => ({ wch: 10 }))];
-    X.utils.book_append_sheet(wb, wsD, "Décompte");
-
-    for (const p of PERIOD_IDS) {
-      const cal = yt.yc.per[p];
-      const per = s.periods[p];
-      const rows = [[`Période ${p.slice(1)} — du ${fmtDate(per.start)} au ${fmtDate(per.end)} (${cal.weeks} semaines)`], [], ["Horaire", "Min", ...DAYS.map((d, i) => `${d.label} (${nbJours(cal.counts[i])})`)]];
-      for (const row of GRID) {
-        if (row.pause) {
-          rows.push([row.start + " – " + row.end, "", row.pause]);
-          continue;
-        }
-        rows.push([
-          row.start + " – " + row.end,
-          row.min,
-          ...DAYS.map((d) => ((row.closed || []).includes(d.key) ? "" : (cellValue(p, slotKey(d.key, row)) || {}).v || "")),
-        ]);
-      }
-      const t = yt.byPeriodTotals[p];
-      rows.push([], ["Récapitulatif de la période"], ["Classe", "Par semaine", "Sur la période", "Reste à l'année"]);
-      for (const c of CLASSES) rows.push([c.id, fmtDur(t.classes[c.id].week), fmtDur(t.classes[c.id].period), fmtDur(yt.perClass[c.id].remaining)]);
-      rows.push(["Créneaux encore libres", fmtDur(t.free)]);
-      const ws = X.utils.aoa_to_sheet(rows);
-      ws["!cols"] = [{ wch: 22 }, { wch: 12 }, ...DAYS.map(() => ({ wch: 16 }))];
-      X.utils.book_append_sheet(wb, ws, p);
-    }
-
-    const excRows = [["Changements « cette semaine seulement »"], [], ["Période", "Semaine", "Date", "Horaire", "Changement", "Motif", "Par"]];
-    for (const p of PERIOD_IDS)
-      for (const wk of Object.keys((state.exceptions || {})[p] || {}).map((k) => +k.slice(1)).sort((a, b) => a - b))
-        for (const g of excGroups(p, wk)) excRows.push([p, wk, g.iso ? fmtDate(g.iso) : g.day, `${g.start} – ${g.end}`, excTexte(g) + (g.off ? " (jour sans élèves)" : ""), g.motif, g.by]);
-    if (excRows.length > 3) {
-      const wsE = X.utils.aoa_to_sheet(excRows);
-      wsE["!cols"] = [{ wch: 9 }, { wch: 9 }, { wch: 12 }, { wch: 15 }, { wch: 34 }, { wch: 28 }, { wch: 16 }];
-      X.utils.book_append_sheet(wb, wsE, "Changements");
-    }
-
-    const calRows = [["Calendrier et paramètres"], [], ["Quota annuel par classe (automatique)", fmtDur(yearTotals().quotaMin)], [], ["Période", "Début", "Fin", ...DAYS.map((d) => d.plural), "Jours de classe", "Semaines"]];
-    for (const p of PERIOD_IDS) {
-      const c = yt.yc.per[p];
-      calRows.push([p, fmtDate(s.periods[p].start), fmtDate(s.periods[p].end), ...c.counts, c.days, c.weeks]);
-    }
-    calRows.push([], ["Date", "Motif", "Exclure ?"]);
-    Object.values(s.holidays)
-      .filter(Boolean)
-      .sort((a, b) => (a.date || "").localeCompare(b.date || ""))
-      .forEach((h) => calRows.push([fmtDate(h.date), h.label || "", h.exclude ? "Oui" : "Non"]));
-    const wsC = X.utils.aoa_to_sheet(calRows);
-    wsC["!cols"] = [{ wch: 34 }, { wch: 40 }, { wch: 12 }];
-    X.utils.book_append_sheet(wb, wsC, "Calendrier");
-
-    X.writeFile(wb, "Planning_locuteur_anglais_" + new Date().toISOString().slice(0, 10) + ".xlsx");
-  }
 
   // ---------------------------------------------------------------------------
   // Semaines, séances et suivi (onglets « Séances » et « Ma journée »)

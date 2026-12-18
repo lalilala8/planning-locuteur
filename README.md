@@ -11,7 +11,7 @@ Il reprend le fichier Excel *Planning locuteur d'anglais 2027* :
 - **Décompte annuel** : heures programmées par classe avec une jauge et le pourcentage du quota atteint, reste à faire par rapport au quota, état (À compléter / Complet / Dépassement), temps conseillé par semaine (jours sans classe déduits), capacité du locuteur.
 - **Calendrier et paramètres** : quota annuel (calculé automatiquement : capacité du locuteur ÷ nombre de classes), dates des périodes, jours sans classe avec la case « Exclure ? ». Les nombres de lundis, mardis… sont recalculés automatiquement.
 - Le prénom de la personne qui a rempli un créneau s'affiche au survol.
-- Boutons **Copier la période précédente**, **Vider la période**, **Exporter en Excel** et **Imprimer**.
+- Boutons **Copier la période précédente**, **Vider la période** et **Imprimer**.
 
 La période 1 est déjà remplie avec les données du fichier Excel.
 
@@ -48,7 +48,6 @@ Après une minute, rechargez le site : la pastille en haut à droite affiche **S
 Les modifications de chacun apparaissent alors en direct chez tout le monde.
 
 > ⚠️ Toute personne qui a le lien du site peut modifier le planning : ne le partagez qu'avec l'équipe.
-> Pensez à faire de temps en temps un **Exporter en Excel** pour garder une sauvegarde.
 
 ## Notifications : comment ça marche
 
