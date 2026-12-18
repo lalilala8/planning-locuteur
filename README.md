@@ -52,9 +52,16 @@ Les modifications de chacun apparaissent alors en direct chez tout le monde.
 
 ## Notifications : comment ça marche
 
-Un « veilleur » ([`veilleur/veilleur.mjs`](veilleur/veilleur.mjs)) est lancé toutes les 10 minutes environ par GitHub Actions ([`.github/workflows/notifications.yml`](.github/workflows/notifications.yml)). Il compare la base avec ce qu'il a vu la fois précédente (noté sous `notif` dans la base), puis envoie les notifications aux appareils abonnés (`abonnements`). La personne qui a libéré le créneau n'est pas prévenue.
+Le « veilleur » ([`veilleur/coeur.mjs`](veilleur/coeur.mjs)) compare la base avec ce qu'il a vu la fois précédente (noté sous `notif` dans la base), puis envoie les notifications aux appareils abonnés (`abonnements`). La personne qui a libéré le créneau n'est pas prévenue. Il est lancé de deux façons :
+
+- **tout de suite** : dès qu'un créneau change, le site appelle la fonction Netlify ([`netlify/functions/veilleur.mjs`](netlify/functions/veilleur.mjs)), dont l'adresse est `veilleurUrl` dans `js/config.js` ; la notification part en quelques secondes ;
+- **en filet de sécurité** : toutes les 10 minutes environ par GitHub Actions ([`.github/workflows/notifications.yml`](.github/workflows/notifications.yml)).
+
+Un verrou dans la base (`notif/verrou`) empêche deux passages simultanés : jamais de doublon.
 
 À faire une seule fois : dans le dépôt GitHub, **Settings → Secrets and variables → Actions → New repository secret**, nom `VAPID_PRIVATE_KEY`, valeur = la clé privée qui va avec la clé publique `vapidPublicKey` de `js/config.js`. Pour vérifier : onglet **Actions** → « Notifications créneaux libres » → **Run workflow**.
+
+Pour l'envoi immédiat (Netlify, gratuit) : importer ce dépôt dans Netlify (Add new site → Import an existing project → GitHub → planning-locuteur, sans rien changer aux réglages de construction), ajouter la variable d'environnement `VAPID_PRIVATE_KEY` (même valeur que le secret GitHub), relancer un déploiement, puis indiquer l'adresse `https://<nom-du-site>.netlify.app/veilleur` dans `veilleurUrl` (`js/config.js`). Le site de l'équipe reste sur GitHub Pages.
 
 ## L'année prochaine
 

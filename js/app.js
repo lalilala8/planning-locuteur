@@ -321,11 +321,21 @@
       if (!r.ok) throw new Error("HTTP " + r.status);
       pendingWrites--;
       if (!pendingWrites) setSync("ok");
+      if (Object.keys(updates).some((k) => /^(planning|exceptions)(\/|$)/.test(k))) reveillerVeilleur();
     } catch (e) {
       pendingWrites--;
       setSync("error", "Échec de l'enregistrement");
       toast("⚠️ La modification n'a pas pu être enregistrée. Vérifiez votre connexion puis réessayez.");
     }
+  }
+
+  /** Un créneau a peut-être été libéré : on prévient tout de suite le veilleur (Netlify) pour envoyer les notifications */
+  let veilleurMinuteur = null;
+  function reveillerVeilleur() {
+    const url = String(CFG.veilleurUrl || "").trim();
+    if (!url) return;
+    clearTimeout(veilleurMinuteur);
+    veilleurMinuteur = setTimeout(() => fetch(url, { method: "POST", mode: "no-cors", keepalive: true }).catch(() => {}), 1500);
   }
 
   async function putRoot(data) {

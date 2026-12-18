@@ -1,0 +1,10 @@
+# Netlify sert uniquement à la fonction « veilleur » (envoi immédiat des notifications).
+# Le site de l'équipe reste sur GitHub Pages : https://lalilala8.github.io/planning-locuteur/
+[build]
+  publish = "."
+  command = "echo 'Pas de construction'"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["js/config.js", "js/data.js"]
