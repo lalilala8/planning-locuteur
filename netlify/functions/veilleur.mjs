@@ -9,6 +9,7 @@ export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   try {
     const r = await veiller({ source: "Netlify" });
+    r.cle = process.env.VAPID_PRIVATE_KEY ? "clé secrète présente" : "clé secrète MANQUANTE (VAPID_PRIVATE_KEY)";
     return new Response(JSON.stringify(r), { headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
   } catch (e) {
     console.error(e);
